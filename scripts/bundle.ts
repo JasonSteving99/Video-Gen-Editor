@@ -1,0 +1,51 @@
+// Bundles one project into a Remotion site that renders its timeline, for stills and final renders.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {bundle} from '@remotion/bundler';
+import {ensureBrowser, openBrowser, selectComposition} from '@remotion/renderer';
+import {placeSegments, syncToScript} from '../src/runtime/timeline';
+import {timeScript} from '../src/runtime/script';
+import type {Script, Timeline} from '../src/runtime/types';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+export async function prepare(projectArg: string) {
+  const dir = path.resolve(projectArg);
+  const timelineText = await fs.readFile(path.join(dir, 'timeline.json'), 'utf8').catch(() => {
+    throw new Error('timeline.json does not exist yet.');
+  });
+  const timeline = JSON.parse(timelineText) as Timeline;
+  const takes = await fs.readFile(path.join(dir, 'media', 'takes.json'), 'utf8').catch(() => '[]');
+  const scriptText = (await fs.readFile(path.join(dir, 'script.json'), 'utf8').catch(() => 'null')).trim();
+  const timing = JSON.parse(scriptText) ? timeScript(JSON.parse(scriptText) as Script) : null;
+  const scenes = (await fs.readdir(path.join(dir, 'scenes')).catch(() => [] as string[])).filter((f) => /\.(tsx|jsx)$/.test(f));
+
+  const runtime = (file: string) => JSON.stringify(path.join(ROOT, 'src', 'runtime', file));
+  const entry = `import React from 'react';
+import {registerRoot, Composition, staticFile} from 'remotion';
+import {VideoComposition} from ${runtime('VideoComposition')};
+import {syncToScript, totalFrames} from ${runtime('timeline')};
+import {timeScript} from ${runtime('script')};
+${scenes.map((f, i) => `import S${i} from ${JSON.stringify(`../scenes/${f.replace(/\.\w+$/, '')}`)};`).join('\n')}
+
+const script = ${scriptText};
+const timing = script ? timeScript(script) : null;
+const timeline = syncToScript(${timelineText.trim()}, timing);
+const takes = ${takes.trim()};
+const scenes = {${scenes.map((f, i) => `${JSON.stringify(f.replace(/\.\w+$/, ''))}: S${i}`).join(', ')}};
+const Main = () => <VideoComposition timeline={timeline} takes={takes} scenes={scenes} mediaUrl={(f) => staticFile(f)} timing={timing} />;
+
+registerRoot(() => (
+  <Composition id="main" component={Main} durationInFrames={totalFrames(timeline)} fps={timeline.fps} width={timeline.width} height={timeline.height} />
+));
+`;
+  await fs.mkdir(path.join(dir, '.render'), {recursive: true});
+  const entryPoint = path.join(dir, '.render', 'entry.tsx');
+  await fs.writeFile(entryPoint, entry);
+
+  const [serveUrl] = await Promise.all([bundle({entryPoint, publicDir: path.join(dir, 'media')}), ensureBrowser()]);
+  const browser = await openBrowser('chrome');
+  const composition = await selectComposition({serveUrl, id: 'main', puppeteerInstance: browser});
+  const synced = syncToScript(timeline, timing);
+  return {dir, timeline: synced, serveUrl, browser, composition, segments: placeSegments(synced)};
+}

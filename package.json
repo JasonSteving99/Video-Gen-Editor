@@ -1,0 +1,47 @@
+{
+  "name": "storyboard-studio",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "still": "tsx scripts/still.ts",
+    "render": "tsx scripts/render.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://ampcode.com/@user_01KY1F2272J04DSKEQVMNNN7RG/Video-Gen-Editor"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.323",
+    "@remotion/bundler": "^4.0.543",
+    "@remotion/google-fonts": "^4.0.543",
+    "@remotion/noise": "^4.0.543",
+    "@remotion/paths": "^4.0.543",
+    "@remotion/player": "^4.0.543",
+    "@remotion/renderer": "^4.0.543",
+    "@remotion/shapes": "^4.0.543",
+    "chokidar": "^6.0.0",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.543"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "type": "module",
+  "private": true
+}

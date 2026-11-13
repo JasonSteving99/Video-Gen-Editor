@@ -1,0 +1,16 @@
+# Storyboard Studio
+
+Plan and generate polished videos with a Claude Code agent (Opus 5.5, medium effort): agree on static storyboard panels in chat, approve them, then the agent writes Remotion scenes and a timeline that mixes your camera and voice takes with animation.
+
+```sh
+npm install
+export ANTHROPIC_API_KEY=...   # or sign in once with Claude Code
+npm run dev                    # http://localhost:5173
+```
+
+- **1. Storyboard**: the agent draws one SVG key frame per beat (`storyboard.json`, `storyboard/*.svg`). Comment on panels, then press **Approve storyboard**.
+- **2. Script**: the agent writes the full spoken script (`script.json`), line by line with on-screen cues and transition lines. Every word gets a time. Rehearse on the karaoke teleprompter, then **Record full take**: one continuous take with the current line pinned under your camera and a ball on each word. Press **Approve script**.
+- **3. Video**: the agent builds Remotion scenes timed to words with `at(lineId, word)`, and a timeline with `syncToScript`, so the full take plays without cuts and animations land on your words. Comment on frames or ranges, then **Render MP4**.
+- **Layouts**: `camera` (you full frame), `animation`, `pip` (animation with you in a corner), `split`. Consecutive segments on the same take play continuously and the camera glides between layouts during transitions.
+
+Each project is a folder in `projects/<id>/` that the agent edits directly. `scripts/still.ts` renders frames for the agent to check its work; `scripts/render.ts` renders the final video.

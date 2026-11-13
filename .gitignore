@@ -1,0 +1,5 @@
+node_modules
+dist
+projects/
+.amp/in/artifacts
+*.log
