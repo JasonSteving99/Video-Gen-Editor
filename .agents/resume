@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs each time an orb wakes. Nothing to reconnect yet: the dev server is a supervised service.
+set -euo pipefail

@@ -3,3 +3,4 @@ dist
 projects/
 .amp/in/artifacts
 *.log
+.amp/portals/*

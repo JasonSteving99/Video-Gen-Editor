@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: installs npm dependencies and the headless Chrome Remotion renders with.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() {
+  local name="$1"; shift
+  local start=$SECONDS
+  echo "==> $name"
+  "$@"
+  echo "<== $name ($((SECONDS - start))s)"
+}
+
+# npm ci deletes and reinstalls node_modules every time; on a restored snapshot, npm install
+# only reconciles the existing tree with the lockfile (under a second when nothing changed).
+install_deps() {
+  if [ -d node_modules ]; then
+    npm install --no-audit --no-fund
+  else
+    npm ci --no-audit --no-fund
+  fi
+}
+
+# Remotion downloads Chrome Headless Shell on first render; fetch it now so renders and stills start fast.
+ensure_browser() {
+  node --input-type=module -e "import {ensureBrowser} from '@remotion/renderer'; await ensureBrowser();"
+}
+
+step "npm dependencies" install_deps
+step "Remotion browser" ensure_browser
