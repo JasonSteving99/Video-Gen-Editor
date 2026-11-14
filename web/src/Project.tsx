@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowLeft, Check, Film, Minus, Plus} from 'lucide-react';
+import {ArrowLeft, Check, Film, GitBranch, GitPullRequest, Minus, Plus} from 'lucide-react';
 import {useAgentSession} from '@temporalio/agent-harness-react';
 import type {ToolCall} from '@temporalio/agent-harness-client';
 import type {Phase} from '@studio/runtime/types';
@@ -159,6 +159,18 @@ export const Project: React.FC<{sessionId: string}> = ({sessionId}) => {
           <span className="title">{studio?.title ?? 'Loading…'}</span>
           <StudioStatus connection={closed ? 'closed' : away ? 'away' : previewUrl ? connection : 'starting'} />
         </div>
+        {studio?.repo && (
+          <a
+            className="repo-chip"
+            href={studio.repo.url}
+            target="_blank"
+            rel="noreferrer"
+            title={`${studio.repo.pr_title ?? studio.repo.label}: cloned for the director at repo/ (${studio.repo.head.slice(0, 7)})`}
+          >
+            {studio.repo.pr ? <GitPullRequest size={14} aria-hidden /> : <GitBranch size={14} aria-hidden />}
+            <span>{studio.repo.label}</span>
+          </a>
+        )}
         <nav className="stages" aria-label="Stages">
           {STEPS.map((s, i) => (
             <button

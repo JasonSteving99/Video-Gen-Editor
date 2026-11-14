@@ -22,6 +22,7 @@ from temporal_agent_harness.plugin import AgentHarnessPlugin
 
 from .config import TASK_QUEUE
 from .models import DEFAULT_MODEL, available_models, check_model, missing_worker_env
+from .repo import attach_repo
 from .sandbox import ensure_session_sandbox, stop_session_sandbox
 from .workflow import _AGENT, StoryboardDirectorWorkflow
 
@@ -37,7 +38,7 @@ async def main() -> None:
         client,
         task_queue=TASK_QUEUE,
         workflows=[StoryboardDirectorWorkflow],
-        activities=[ensure_session_sandbox, stop_session_sandbox, check_model],
+        activities=[ensure_session_sandbox, stop_session_sandbox, attach_repo, check_model],
         plugins=[AgentPlugin(_AGENT)],
     )
     print(

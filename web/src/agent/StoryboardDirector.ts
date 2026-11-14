@@ -25,6 +25,20 @@ export interface PhaseChange {
   phase: "storyboard" | "script" | "video";
 }
 /**
+ * What setup attached; kept in the session state (hence HarnessState) and passed to the director's instructions.
+ */
+export interface RepoInfo {
+  label: string;
+  url: string;
+  path: string;
+  head: string;
+  ref: string | null;
+  pr: number | null;
+  pr_title: string | null;
+  base: string | null;
+  pr_branch: string | null;
+}
+/**
  * Optional settings for a new session.
  */
 export interface StudioStart {
@@ -42,6 +56,10 @@ export interface StudioStart {
     | "anthropic:claude-opus-5-5"
     | "anthropic:claude-sonnet-5-5"
     | "scripted";
+  /**
+   * A public repository or pull request to explain, e.g. https://github.com/owner/name/pull/123. Setup clones it into the session's repo/ folder. Public repositories only.
+   */
+  repo?: string | null;
 }
 /**
  * Observable session state; the UI receives every change as a JSON Patch.
@@ -62,6 +80,10 @@ export interface StudioState {
   preview_url: string | null;
   sandbox_id: string | null;
   session_dir: string | null;
+  /**
+   * The public codebase attached at setup, if any.
+   */
+  repo: RepoInfo | null;
 }
 /**
  * Free-form natural-language text from the user (the input to a plain chat handler).

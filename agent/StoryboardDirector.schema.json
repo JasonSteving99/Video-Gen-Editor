@@ -110,6 +110,102 @@
       "title": "PhaseChange",
       "type": "object"
     },
+    "RepoInfo": {
+      "additionalProperties": false,
+      "description": "What setup attached; kept in the session state (hence HarnessState) and passed to the director's instructions.",
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "path": {
+          "default": "repo",
+          "title": "Path",
+          "type": "string"
+        },
+        "head": {
+          "title": "Head",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "pr": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr"
+        },
+        "pr_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr Title"
+        },
+        "base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        },
+        "pr_branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr Branch"
+        }
+      },
+      "required": [
+        "label",
+        "url",
+        "path",
+        "head",
+        "ref",
+        "pr",
+        "pr_title",
+        "base",
+        "pr_branch"
+      ],
+      "title": "RepoInfo",
+      "type": "object"
+    },
     "StudioStart": {
       "description": "Optional settings for a new session.",
       "properties": {
@@ -132,6 +228,19 @@
           ],
           "title": "Model",
           "type": "string"
+        },
+        "repo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A public repository or pull request to explain, e.g. https://github.com/owner/name/pull/123. Setup clones it into the session's repo/ folder. Public repositories only.",
+          "title": "Repo"
         }
       },
       "title": "StudioStart",
@@ -205,6 +314,18 @@
           ],
           "default": null,
           "title": "Session Dir"
+        },
+        "repo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepoInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The public codebase attached at setup, if any."
         }
       },
       "required": [
@@ -213,7 +334,8 @@
         "model",
         "preview_url",
         "sandbox_id",
-        "session_dir"
+        "session_dir",
+        "repo"
       ],
       "title": "StudioState",
       "type": "object"

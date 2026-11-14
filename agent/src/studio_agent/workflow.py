@@ -19,7 +19,7 @@ from datetime import timedelta
 
 from temporalio import workflow
 from temporalio.common import RetryPolicy
-from temporalio.exceptions import ApplicationError
+from temporalio.exceptions import ActivityError, ApplicationError
 from temporalio.contrib.workflow_streams import WorkflowStream
 
 with workflow.unsafe.imports_passed_through():
@@ -59,6 +59,7 @@ with workflow.unsafe.imports_passed_through():
     from .config import AGENT_NAME, WORKFLOW_TYPE
     from .instructions import Phase, instructions
     from .models import DEFAULT_MODEL, ModelChoice, check_model
+    from .repo import AttachRepoRequest, RepoInfo, RepoSource, attach_repo, parse_repo_url
     from .scripted import scripted_model
     from .ui_tools import UI_TOOLS
     from .sandbox import (
@@ -76,10 +77,11 @@ class StudioDeps(HarnessDeps):
     sandbox_id: str
     session_dir: str
     phase: Phase = "storyboard"
+    repo: RepoInfo | None = None
 
 
 def _instructions(ctx: RunContext[StudioDeps]) -> str:
-    return instructions(ctx.deps.phase)
+    return instructions(ctx.deps.phase, ctx.deps.repo)
 
 
 # Tools the studio web app runs (callback tools); they go through the harness directly.
@@ -113,6 +115,7 @@ class StudioState(HarnessState):
     preview_url: str | None = Field(default=None, description="Public URL serving the session's files.")
     sandbox_id: str | None = None
     session_dir: str | None = None
+    repo: RepoInfo | None = Field(default=None, description="The public codebase attached at setup, if any.")
 
 
 class StudioStart(BaseModel):
@@ -120,6 +123,13 @@ class StudioStart(BaseModel):
 
     title: str = Field(default="Untitled video", description="What the video is called.")
     model: ModelChoice = Field(default=DEFAULT_MODEL, description="The model the director runs on. Change it later with set_model.")
+    repo: str | None = Field(
+        default=None,
+        description=(
+            "A public repository or pull request to explain, e.g. https://github.com/owner/name/pull/123. "
+            "Setup clones it into the session's repo/ folder. Public repositories only."
+        ),
+    )
 
 
 class ModelChange(BaseModel):
@@ -177,10 +187,40 @@ class StoryboardDirectorWorkflow:
     @agent.setup
     async def setup(self) -> None:
         await self._require_model(self._start.model)
+        source = self._repo_source()  # before the sandbox starts, so a bad URL fails right away
         with self.studio.mutate() as draft:
             draft.model = self._start.model
             draft.title = self._start.title.strip() or "Untitled video"
-        await self._ensure_sandbox()
+        info = await self._ensure_sandbox()
+        if source:
+            await self._attach_repo(source, info)
+
+    def _repo_source(self) -> RepoSource | None:
+        if not (self._start.repo or "").strip():
+            return None
+        try:
+            return parse_repo_url(self._start.repo or "")
+        except ValueError as err:
+            raise ApplicationError(str(err), type="InvalidRepo", non_retryable=True) from None
+
+    async def _attach_repo(self, source: RepoSource, info: SandboxInfo) -> None:
+        try:
+            repo = await workflow.execute_activity(
+                attach_repo,
+                AttachRepoRequest(sandbox_id=info.sandbox_id, session_dir=info.session_dir, source=source),
+                # A big repository's partial clone can take a few minutes.
+                start_to_close_timeout=timedelta(minutes=25),
+                retry_policy=RetryPolicy(maximum_attempts=3),
+            )
+        except ActivityError as err:
+            # The user asked for this codebase; don't start a session without it, or leave its sandbox up.
+            await workflow.execute_activity(
+                stop_session_sandbox, info.sandbox_id, start_to_close_timeout=timedelta(minutes=2)
+            )
+            cause = err.cause.message if err.cause else str(err)
+            raise ApplicationError(cause, type="RepoAttachFailed", non_retryable=True) from None
+        with self.studio.mutate() as draft:
+            draft.repo = repo
 
     @agent.teardown
     async def teardown(self) -> None:
@@ -257,9 +297,6 @@ class StoryboardDirectorWorkflow:
             return await self._run_model(prompt)
         finally:
             self._model_running = False
-        # One sandbox start at a time: a `wake` and a chat arriving together after the sandbox
-        # expired would otherwise each start one.
-        self._ensuring = False
 
     async def _run_model(self, prompt: str) -> str:
         info = await self._ensure_sandbox()
@@ -268,6 +305,7 @@ class StoryboardDirectorWorkflow:
             sandbox_id=info.sandbox_id,
             session_dir=info.session_dir,
             phase=self.studio.current.phase,
+            repo=self.studio.current.repo,
         )
         result = await _AGENT.run(
             prompt,

@@ -93,7 +93,8 @@ export function broadcast(): void {
 export function watchProject(onChange: (file: string) => void): void {
   watch(PROJECT, {
     ignoreInitial: true,
-    ignored: (p) => /[\\/](\.render|\.pydantic-ai-harness|node_modules)([\\/]|$)/.test(p),
+    // repo/ is an attached codebase (agent/src/studio_agent/repo.py): reference material, possibly huge.
+    ignored: (p) => /^repo([\\/]|$)/.test(path.relative(PROJECT, p)) || /[\\/](\.render|\.pydantic-ai-harness|node_modules)([\\/]|$)/.test(p),
     // The volume is a network filesystem; polling sees writes made through other mounts too.
     usePolling: process.env.STUDIO_WATCH_POLL === '1',
     interval: 500,

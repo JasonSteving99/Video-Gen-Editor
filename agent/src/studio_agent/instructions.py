@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Literal
 
 from .config import STUDIO_ROOT
+from .repo import REPO_DIR, REPO_NOTES, RepoInfo
 
 Phase = Literal["storyboard", "script", "video"]
 
@@ -50,7 +51,9 @@ everything you write there is kept between sessions. The studio runtime (Remotio
 node_modules) is at {studio}, read-only for your purposes. ffmpeg, node, rg, and git are installed.
 The folder is served to the user over a public URL, so files you write are visible to them right away.
 Use the file tools for reading and editing files, and the shell for commands. Long commands (bundling,
-rendering) can run in the background.
+rendering) can run in the background. You have internet access but no credentials of any kind: you can
+clone and read public repositories, never private ones, and you can't push anywhere. If the user points
+you at a public repository mid-project, clone it into repo/ (`git clone --filter=blob:none <https url> repo`).
 
 ## Showing the user
 
@@ -59,7 +62,23 @@ something they should look at, call show_user to bring it into view (a panel, a 
 frame of the video). Don't call it more than once or twice per reply."""
 
 
-def instructions(phase: Phase) -> str:
+CODEBASE = """
+
+## The codebase
+
+This video explains code. {label} is cloned at {repo}/ (commit {head}).{pr}
+Read {notes} first: it says what was checked out{pr_notes}, and how to look at the change.
+- Ground the video in the real code. Read the relevant files and history before you plan panels, and
+  build the story around what the code actually does: name real files, functions, and types.
+- Show real code, never invented examples. Copy short snippets into scenes (about 12 lines at most, large
+  monospace type, highlight the lines that matter, elide the rest with a comment) and keep them accurate.
+- For a change, explain the before and after: what was there, what changed, and why it matters.
+- It is a partial clone (file contents download on demand): use rg, `git diff --stat`, `git log --oneline`,
+  and targeted reads rather than commands that touch every file in history.
+- {repo}/ is reference material. Don't edit or commit in it, and don't import from it in scenes."""
+
+
+def instructions(phase: Phase, repo: RepoInfo | None = None) -> str:
     text = BODY
     for old, new in _REPLACEMENTS:
         assert old in text or any(old in rules for rules in PHASE_RULES.values()), old
@@ -67,4 +86,15 @@ def instructions(phase: Phase) -> str:
     rules = PHASE_RULES[phase]
     for old, new in _REPLACEMENTS:
         rules = rules.replace(old, new)
-    return (text + SANDBOX).format(title=PHASE_TITLES[phase], rules=rules, studio=STUDIO_ROOT)
+    text = (text + SANDBOX).format(title=PHASE_TITLES[phase], rules=rules, studio=STUDIO_ROOT)
+    if repo:
+        text += CODEBASE.format(
+            label=repo.label,
+            repo=REPO_DIR,
+            head=repo.head[:12],
+            notes=REPO_NOTES,
+            pr=f" It is pull request #{repo.pr}" + (f", \"{repo.pr_title}\"" if repo.pr_title else "")
+            + (f", merging into {repo.base}." if repo.base else ".") if repo.pr else "",
+            pr_notes=" and the pull request's description and review comments" if repo.pr else "",
+        )
+    return text

@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {ArrowRight} from 'lucide-react';
+import {ArrowRight, GitPullRequest} from 'lucide-react';
 import {startSession} from '@temporalio/agent-harness-react';
 import type {SessionSummary} from '@temporalio/agent-harness-client';
 import {StoryboardDirector} from './agent/StoryboardDirector';
@@ -14,6 +14,7 @@ export const Home: React.FC = () => {
   const [error, setError] = useState('');
   const [title, setTitle] = useState('');
   const [brief, setBrief] = useState('');
+  const [repo, setRepo] = useState('');
   const [model, setModel] = useState<ModelId>(MODELS[0].id);
   const [starting, setStarting] = useState(false);
 
@@ -30,7 +31,7 @@ export const Home: React.FC = () => {
     setStarting(true);
     setError('');
     try {
-      const session = await startSession(transport, StoryboardDirector, {sessionId: newSessionId(name), data: {title: name, model}});
+      const session = await startSession(transport, StoryboardDirector, {sessionId: newSessionId(name), data: {title: name, model, repo: repo.trim() || null}});
       rememberTitle(session.workflow_id, name);
       try {
         if (brief.trim()) sessionStorage.setItem(BRIEF_KEY + session.workflow_id, brief.trim());
@@ -65,6 +66,16 @@ export const Home: React.FC = () => {
             value={brief}
             onChange={(e) => setBrief(e.target.value)}
           />
+          <label className="composer-repo" title="The director clones it and reads the code, history, and pull request discussion. Public repositories only.">
+            <GitPullRequest size={16} aria-hidden />
+            <input
+              placeholder="Explaining code? Paste a public repo or pull request URL (optional)"
+              value={repo}
+              onChange={(e) => setRepo(e.target.value)}
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </label>
           <div className="composer-foot">
             <label className="model-picker">
               <span>Director</span>
