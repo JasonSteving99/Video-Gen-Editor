@@ -1,7 +1,8 @@
 import React, {useState} from 'react';
 import {api, fileUrl} from '../api';
 import {CommentList} from './CommentList';
-import type {Layout, ProjectState, StoryboardPanel} from '../runtime/types';
+import {MediaLibrary} from './MediaLibrary';
+import type {Layout, ProjectState} from '../runtime/types';
 
 export const layoutLabel: Record<Layout, string> = {
   camera: 'On camera',
@@ -10,12 +11,7 @@ export const layoutLabel: Record<Layout, string> = {
   split: 'Split screen',
 };
 
-export const StoryboardView: React.FC<{id: string; state: ProjectState; version: number; onRecord: (p: StoryboardPanel) => void}> = ({
-  id,
-  state,
-  version,
-  onRecord,
-}) => {
+export const StoryboardView: React.FC<{id: string; state: ProjectState; version: number}> = ({id, state, version}) => {
   const board = state.storyboard;
   const [commenting, setCommenting] = useState<string | null>(null);
   if (!board || board.panels.length === 0) {
@@ -28,11 +24,14 @@ export const StoryboardView: React.FC<{id: string; state: ProjectState; version:
         </div>
         <h2>No storyboard yet</h2>
         <p className="muted">Tell the director about your video in the chat. It will sketch the beats as static frames here so you can agree on the shape before anything gets animated.</p>
+        <p className="muted small">Have screen recordings or clips to include? Add them below so the director can plan around them.</p>
+        <div className="empty-media">
+          <MediaLibrary id={id} state={state} />
+        </div>
       </div>
     );
   }
   const total = board.panels.reduce((s, p) => s + (p.durationSec || 0), 0);
-  const takesFor = (pid: string) => state.takes.filter((t) => t.panelId === pid);
 
   return (
     <div className="storyboard">
@@ -75,12 +74,14 @@ export const StoryboardView: React.FC<{id: string; state: ProjectState; version:
                 {p.narration && <p className="narration">“{p.narration}”</p>}
                 <p className="visual">{p.visual}</p>
                 {p.motion && <p className="motion">↳ {p.motion}</p>}
+                {p.media?.length ? (
+                  <p className="motion">
+                    🖥 {p.media.map((m) => state.takes.find((t) => t.id === m)?.label ?? m).join(', ')}
+                  </p>
+                ) : null}
                 <div className="panel-actions">
                   <button className="ghost small" onClick={() => setCommenting(commenting === p.id ? null : p.id)}>
                     💬 {comments.length ? `${open} open` : 'Comment'}
-                  </button>
-                  <button className="ghost small" onClick={() => onRecord(p)}>
-                    ● {takesFor(p.id).length ? `${takesFor(p.id).length} take${takesFor(p.id).length > 1 ? 's' : ''}` : 'Record'}
                   </button>
                 </div>
                 {commenting === p.id && (
@@ -97,6 +98,7 @@ export const StoryboardView: React.FC<{id: string; state: ProjectState; version:
           );
         })}
       </div>
+      <MediaLibrary id={id} state={state} />
     </div>
   );
 };

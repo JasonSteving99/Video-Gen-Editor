@@ -3,14 +3,12 @@ import {api, useProject} from '../api';
 import {Chat} from './Chat';
 import {StoryboardView} from './StoryboardView';
 import {VideoView} from './VideoView';
-import {Recorder} from './Recorder';
 import {ScriptView} from './ScriptView';
-import type {Phase, StoryboardPanel} from '../runtime/types';
+import type {Phase} from '../runtime/types';
 
 export const ProjectView: React.FC<{id: string}> = ({id}) => {
   const {state, version, render} = useProject(id);
   const [tab, setTab] = useState<Phase | null>(null);
-  const [recording, setRecording] = useState<{panel?: StoryboardPanel} | null>(null);
   if (!state) return <div className="loading">Loading…</div>;
 
   const phase = state.meta.phase;
@@ -38,13 +36,19 @@ export const ProjectView: React.FC<{id: string}> = ({id}) => {
         <div className="project-title">{state.storyboard?.title || state.meta.name}</div>
         <nav className="tabs">
           {steps.map((s, i) => (
-            <button key={s.phase} className={shown === s.phase ? 'active' : ''} onClick={() => setTab(s.phase)}>
+            <button
+              key={s.phase}
+              className={`${shown === s.phase ? 'active' : ''} ${i < steps.findIndex((x) => x.phase === phase) ? 'done' : ''}`}
+              // Later stages open once the earlier one is approved, so the flow runs in order.
+              disabled={i > steps.findIndex((x) => x.phase === phase)}
+              title={i > steps.findIndex((x) => x.phase === phase) ? `Approve the ${steps[i - 1].label.toLowerCase()} first` : undefined}
+              onClick={() => setTab(s.phase)}
+            >
               <span className="step">{i + 1}</span> {s.label}
             </button>
           ))}
         </nav>
         <div className="spacer" />
-        <button onClick={() => setRecording({})}>● Record take</button>
         {phase === 'storyboard' && (
           <button
             className="primary"
@@ -88,7 +92,7 @@ export const ProjectView: React.FC<{id: string}> = ({id}) => {
             </div>
           )}
           {shown === 'storyboard' ? (
-            <StoryboardView id={id} state={state} version={version} onRecord={(panel) => setRecording({panel})} />
+            <StoryboardView id={id} state={state} version={version} />
           ) : shown === 'script' ? (
             <ScriptView id={id} state={state} />
           ) : (
@@ -97,7 +101,6 @@ export const ProjectView: React.FC<{id: string}> = ({id}) => {
         </main>
         <Chat id={id} state={state} />
       </div>
-      {recording && <Recorder id={id} panels={panels} initialPanel={recording.panel} onClose={() => setRecording(null)} />}
     </div>
   );
 };

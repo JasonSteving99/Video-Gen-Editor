@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import type {PlayerRef} from '@remotion/player';
 import {PIP_MAX, PIP_MIN, cameraRect, placeSegments, segmentAt} from '../runtime/timeline';
+import {resolveSpeakerTakes} from '../runtime/media';
 import type {Take, Timeline} from '../runtime/types';
 
 /**
@@ -42,7 +43,7 @@ export const PipResizer: React.FC<{
     };
   }, [player]);
 
-  const placed = placeSegments(timeline);
+  const placed = placeSegments(resolveSpeakerTakes(timeline, takes));
   const segment = placed[segmentAt(placed, frame)];
   const hasCamera = takes.some((t) => t.id === segment?.take && t.kind === 'camera');
   const settled = segment && frame >= segment.from + segment.transitionFrames;

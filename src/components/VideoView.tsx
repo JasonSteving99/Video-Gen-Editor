@@ -7,6 +7,7 @@ import {lineAt, timeScript, type ScriptTiming} from '../runtime/script';
 import {KaraokeLine} from './Teleprompter';
 import {CommentList} from './CommentList';
 import {PipResizer} from './PipResizer';
+import {MediaLibrary} from './MediaLibrary';
 import {layoutLabel} from './StoryboardView';
 import type {Comment, CommentTarget, ProjectState, Timeline} from '../runtime/types';
 
@@ -70,8 +71,8 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
       <div className="empty">
         <h2>No video yet</h2>
         <p className="muted">
-          {state.meta.phase === 'storyboard'
-            ? 'Approve the storyboard and the director will turn each panel into an animated scene here.'
+          {state.meta.phase !== 'video'
+            ? 'Approve the storyboard and then the script; the director then turns each panel into an animated scene here.'
             : state.running
               ? 'The director is building scenes. The player appears as soon as timeline.json exists.'
               : 'Ask the director to build the video from the storyboard.'}
@@ -181,20 +182,9 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
             ))}
             {state.renders.length === 0 && <li className="muted small">No renders yet.</li>}
           </ul>
-          <h3 className="sub">Takes</h3>
-          <ul className="renders">
-            {state.takes.map((t) => (
-              <li key={t.id}>
-                <span>
-                  {t.kind === 'camera' ? '🎥' : '🎙'} {t.label || t.id}
-                </span>
-                <span className="muted small">{t.durationSec.toFixed(1)}s</span>
-              </li>
-            ))}
-            {state.takes.length === 0 && <li className="muted small">No takes yet. Animations play silently until you record narration.</li>}
-          </ul>
         </section>
       </div>
+      <MediaLibrary id={id} state={state} />
     </div>
   );
 };

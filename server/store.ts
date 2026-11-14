@@ -99,10 +99,18 @@ export async function editComments(id: string, change: (comments: Comment[]) => 
   await writeJson(file, change(await readJson<Comment[]>(file, [])));
 }
 
-export async function addTake(id: string, take: Take): Promise<void> {
+// Edits to takes.json run one at a time, so takes uploaded together (screen + camera) are both kept.
+const takeQueue = new Map<string, Promise<unknown>>();
+export function editTakes(id: string, change: (takes: Take[]) => Take[]): Promise<void> {
   const file = path.join(projectDir(id), 'media', 'takes.json');
-  await writeJson(file, [...(await readJson<Take[]>(file, [])), take]);
+  const next = (takeQueue.get(id) ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => writeJson(file, change(await readJson<Take[]>(file, []))));
+  takeQueue.set(id, next);
+  return next;
 }
+
+export const addTake = (id: string, take: Take) => editTakes(id, (all) => [...all, take]);
 
 // Live updates: every file change in a project pushes its full state to open browsers.
 type Listener = (state: ProjectState) => void;
@@ -128,11 +136,12 @@ export function broadcast(id: string): void {
   );
 }
 
-export function watchProjects(): void {
+export function watchProjects(onChange: (file: string) => void): void {
   watch(PROJECTS, {
     ignoreInitial: true,
     ignored: (p) => /[\\/](\.render|node_modules)([\\/]|$)/.test(p),
   }).on('all', (_event, file) => {
+    onChange(file);
     const id = path.relative(PROJECTS, file).split(path.sep)[0];
     if (id && /^[a-z0-9-]+$/.test(id)) broadcast(id);
   });

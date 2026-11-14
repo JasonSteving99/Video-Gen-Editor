@@ -11,15 +11,17 @@ export interface PlacedSegment extends Segment {
 const wantedTransition = (s: Segment, i: number) => (i === 0 || s.transition?.type === 'cut' ? 0 : s.transition?.durationInFrames ?? 0);
 
 /**
- * With syncToScript, recomputes segment durations so each segment starts (its incoming transition begins)
- * where its panel's first script line starts. Segments whose panel has no lines keep their own duration.
+ * With syncToScript, recomputes segment durations so each panel's first segment starts (its incoming
+ * transition begins) where the panel's first script line starts. Other segments keep their own duration.
  */
 export function syncToScript(timeline: Timeline, timing: ScriptTiming | null): Timeline {
   if (!timeline.syncToScript || !timing || timing.lines.length === 0) return timeline;
   const {fps, segments} = timeline;
   const starts: number[] = [];
   segments.forEach((s, i) => {
-    const lines = timing.lines.filter((l) => l.panelId && l.panelId === s.panelId);
+    // Only a panel's first segment snaps to its first line; later segments on the same panel keep their length.
+    const opensPanel = s.panelId !== segments[i - 1]?.panelId;
+    const lines = opensPanel ? timing.lines.filter((l) => l.panelId && l.panelId === s.panelId) : [];
     const fromScript = lines.length ? Math.round(Math.min(...lines.map((l) => l.start)) * fps) : null;
     const fallback = i === 0 ? 0 : starts[i - 1] + segments[i - 1].durationInFrames - wantedTransition(s, i);
     starts.push(i === 0 ? 0 : Math.max(starts[i - 1] + 1, fromScript ?? fallback));

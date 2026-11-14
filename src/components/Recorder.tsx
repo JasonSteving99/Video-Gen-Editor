@@ -1,107 +1,108 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {api} from '../api';
+import {captureLabel, newSyncGroup, openCamera, openScreen, record, uploadTake, type Capture, type Recording, type Streams} from '../recording';
 import type {StoryboardPanel} from '../runtime/types';
 
-/** Records a camera or voice take in the browser, with the panel's narration as a teleprompter. */
-export const Recorder: React.FC<{id: string; panels: StoryboardPanel[]; initialPanel?: StoryboardPanel; onClose: () => void}> = ({
-  id,
-  panels,
-  initialPanel,
-  onClose,
-}) => {
-  const [kind, setKind] = useState<'camera' | 'voice'>(initialPanel?.layout === 'animation' ? 'voice' : 'camera');
-  const [panelId, setPanelId] = useState(initialPanel?.id ?? '');
-  const [stream, setStream] = useState<MediaStream | null>(null);
+/**
+ * Free recording without the teleprompter: camera, voice, screen, or screen and camera at once.
+ * Screen + camera saves two takes that share a clock, so the director can cut between them in sync.
+ */
+export const Recorder: React.FC<{id: string; panels: StoryboardPanel[]; onClose: () => void}> = ({id, panels, onClose}) => {
+  const [capture, setCapture] = useState<Capture>('screen+camera');
+  const [panelId, setPanelId] = useState('');
+  const [note, setNote] = useState('');
+  const [streams, setStreams] = useState<Streams>({});
   const [error, setError] = useState('');
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [blob, setBlob] = useState<Blob | null>(null);
+  const [result, setResult] = useState<{camera?: Blob; screen?: Blob} | null>(null);
   const [uploading, setUploading] = useState(false);
-  const preview = useRef<HTMLVideoElement>(null);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const stopFallback = useRef<() => void>(() => {});
-  const panel = panels.find((p) => p.id === panelId);
+  const active = useRef<{camera?: Recording; screen?: Recording}>({});
+  const cameraView = useRef<HTMLVideoElement>(null);
+  const screenView = useRef<HTMLVideoElement>(null);
+  const usesCamera = capture === 'camera' || capture === 'voice' || capture === 'screen+camera';
+  const usesScreen = capture === 'screen' || capture === 'screen+camera';
 
+  // The camera opens right away; the screen only on Start, since the browser asks which screen to share.
   useEffect(() => {
+    if (!usesCamera) return;
     let current: MediaStream | null = null;
     setError('');
-    navigator.mediaDevices
-      .getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}, video: kind === 'camera' ? {width: 1920, height: 1080, facingMode: 'user'} : false})
+    openCamera(capture !== 'voice')
       .then((s) => {
         current = s;
-        setStream(s);
+        setStreams((prev) => ({...prev, camera: s}));
       })
-      .catch((e) => setError(`Could not open the ${kind === 'camera' ? 'camera' : 'microphone'}: ${e.message}`));
-    return () => current?.getTracks().forEach((t) => t.stop());
-  }, [kind]);
+      .catch((e) => setError(`Could not open the ${capture === 'voice' ? 'microphone' : 'camera'}: ${e.message}`));
+    return () => {
+      current?.getTracks().forEach((t) => t.stop());
+      setStreams((prev) => ({...prev, camera: undefined}));
+    };
+  }, [capture, usesCamera]);
+
+  // Stop sharing the screen if the modal closes mid-take.
+  const screenRef = useRef<MediaStream | undefined>(undefined);
+  screenRef.current = streams.screen;
+  useEffect(() => () => screenRef.current?.getTracks().forEach((t) => t.stop()), []);
 
   useEffect(() => {
-    if (preview.current && stream) preview.current.srcObject = stream;
-  }, [stream, blob]);
+    if (cameraView.current && streams.camera) cameraView.current.srcObject = streams.camera;
+    if (screenView.current && streams.screen) screenView.current.srcObject = streams.screen;
+  }, [streams, result]);
 
   useEffect(() => {
     if (!recording) return;
-    const start = Date.now();
-    const t = setInterval(() => setElapsed((Date.now() - start) / 1000), 100);
+    const startAt = Date.now();
+    const t = setInterval(() => setElapsed((Date.now() - startAt) / 1000), 100);
     return () => clearInterval(t);
   }, [recording]);
 
-  const start = () => {
-    if (!stream) return;
+  const start = async () => {
     setError('');
-    const chunks: Blob[] = [];
-    let finished = false;
-    const finish = (rec: MediaRecorder) => {
-      if (finished) return;
-      finished = true;
-      if (!chunks.length) return setError('The browser stopped recording without producing any data. Try again, or try another browser.');
-      setBlob(new Blob(chunks, {type: rec.mimeType || chunks[0].type}));
-    };
-    // Browsers disagree on what they record (Safari prefers MP4, Firefox only WebM), and some report a
-    // format as supported but then refuse to start, so try each one until a recorder actually starts.
-    const candidates =
-      kind === 'camera'
-        ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm', '']
-        : ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', ''];
-    const failures: string[] = [];
-    for (const type of candidates) {
-      if (type && !MediaRecorder.isTypeSupported(type)) continue;
-      try {
-        const rec = new MediaRecorder(stream, type ? {mimeType: type} : undefined);
-        rec.ondataavailable = (e) => void (e.data.size && chunks.push(e.data));
-        rec.onstop = () => finish(rec);
-        rec.onerror = (e) => setError(`Recording failed: ${(e as ErrorEvent).error?.message ?? 'unknown error'}`);
-        rec.start(1000);
-        recorder.current = rec;
-        stopFallback.current = () => finish(rec);
-        setBlob(null);
-        setElapsed(0);
-        setRecording(true);
-        return;
-      } catch (e) {
-        failures.push(`${type || 'default'}: ${(e as Error).message}`);
-      }
+    try {
+      const screen = usesScreen ? await openScreen(capture === 'screen') : undefined;
+      if (usesCamera && !streams.camera) throw new Error('The camera is not ready.');
+      const fail = (m: string) => setError(m);
+      // Stop the take if the user ends sharing from the browser's own bar.
+      screen?.getVideoTracks()[0]?.addEventListener('ended', () => void stop());
+      active.current = {screen: screen ? record(screen, fail) : undefined, camera: usesCamera ? record(streams.camera!, fail) : undefined};
+      setStreams((prev) => ({...prev, screen}));
+      setResult(null);
+      setElapsed(0);
+      setRecording(true);
+    } catch (e) {
+      setError((e as Error).message);
     }
-    setError(`This browser could not start recording.\n${failures.join('\n')}`);
   };
-  const stop = () => {
-    const rec = recorder.current;
+
+  const stop = async () => {
+    const a = active.current;
+    if (!a.camera && !a.screen) return;
+    active.current = {};
     setRecording(false);
-    if (!rec || rec.state === 'inactive') return stopFallback.current();
-    rec.stop();
-    // Use what was collected if the browser never fires "stop".
-    setTimeout(() => stopFallback.current(), 2000);
+    try {
+      const [camera, screen] = await Promise.all([a.camera?.stop(), a.screen?.stop()]);
+      setResult({camera, screen});
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setStreams((prev) => {
+      prev.screen?.getTracks().forEach((t) => t.stop());
+      return {...prev, screen: undefined};
+    });
   };
+
   const save = async () => {
-    if (!blob) return;
+    if (!result) return;
     setUploading(true);
     try {
-      const form = new FormData();
-      form.append('file', blob, `take.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`);
-      form.append('kind', kind);
-      if (panelId) form.append('panelId', panelId);
-      form.append('label', `${panel?.title ?? 'Take'} (${kind})`);
-      await api(`/api/projects/${id}/takes`, {body: form});
+      const panel = panels.find((p) => p.id === panelId);
+      const base = panel?.title ?? new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+      const syncGroup = result.camera && result.screen ? newSyncGroup() : undefined;
+      const common = {panelId, note, syncGroup, source: 'recording' as const};
+      await Promise.all([
+        result.screen && uploadTake(id, result.screen, {...common, kind: 'screen', label: `${base} (screen)`}),
+        result.camera && uploadTake(id, result.camera, {...common, kind: capture === 'voice' ? 'voice' : 'camera', label: `${base} (${capture === 'voice' ? 'voice' : 'camera'})`}),
+      ]);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -109,53 +110,67 @@ export const Recorder: React.FC<{id: string; panels: StoryboardPanel[]; initialP
     }
   };
 
-  const playbackUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
-  useEffect(() => () => void (playbackUrl && URL.revokeObjectURL(playbackUrl)), [playbackUrl]);
+  const playback = useMemo(() => {
+    const blob = result?.screen ?? result?.camera;
+    return blob ? URL.createObjectURL(blob) : null;
+  }, [result]);
+  useEffect(() => () => void (playback && URL.revokeObjectURL(playback)), [playback]);
 
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && !recording && onClose()}>
       <div className="modal recorder">
         <div className="modal-head">
-          <h2>Record a take</h2>
+          <h2>Record media</h2>
           <button className="ghost" onClick={onClose} disabled={recording}>
             ✕
           </button>
         </div>
         <div className="rec-controls">
           <div className="segmented">
-            <button className={kind === 'camera' ? 'active' : ''} disabled={recording} onClick={() => setKind('camera')}>
-              🎥 Camera + voice
-            </button>
-            <button className={kind === 'voice' ? 'active' : ''} disabled={recording} onClick={() => setKind('voice')}>
-              🎙 Voiceover only
-            </button>
+            {(Object.keys(captureLabel) as Capture[]).map((c) => (
+              <button key={c} className={capture === c ? 'active' : ''} disabled={recording || !!result} onClick={() => setCapture(c)}>
+                {captureLabel[c]}
+              </button>
+            ))}
           </div>
           <select value={panelId} disabled={recording} onChange={(e) => setPanelId(e.target.value)}>
-            <option value="">Not tied to a panel</option>
+            <option value="">Any panel</option>
             {panels.map((p, i) => (
               <option key={p.id} value={p.id}>
-                {i + 1}. {p.title}
+                For {i + 1}. {p.title}
               </option>
             ))}
           </select>
         </div>
-        <div className={`rec-stage ${kind}`}>
-          {blob && playbackUrl ? (
-            // Separate keys so React mounts a new element: reusing the live preview keeps its srcObject,
-            // which wins over src and shows the live camera instead of the recording.
-            kind === 'camera' ? <video key="playback" src={playbackUrl} controls autoPlay playsInline /> : <audio src={playbackUrl} controls autoPlay />
-          ) : kind === 'camera' ? (
-            <video key="live" ref={preview} autoPlay muted playsInline className="mirror" />
+        <div className={`rec-stage ${capture}`}>
+          {result && playback ? (
+            capture === 'voice' ? (
+              <audio src={playback} controls autoPlay />
+            ) : (
+              <video key="playback" src={playback} controls autoPlay playsInline />
+            )
           ) : (
-            <div className="mic-art">{recording ? '● Recording voiceover' : 'Microphone ready'}</div>
+            <>
+              {usesScreen &&
+                (streams.screen ? (
+                  <video key="screen" ref={screenView} autoPlay muted playsInline />
+                ) : (
+                  <div className="mic-art">Your browser asks which screen or window to share when you press Start.</div>
+                ))}
+              {capture === 'voice' && <div className="mic-art">{recording ? '● Recording voice' : 'Microphone ready'}</div>}
+              {usesCamera && capture !== 'voice' && (
+                <video key="camera" ref={cameraView} autoPlay muted playsInline className={`mirror ${usesScreen ? 'cam-pip' : ''}`} />
+              )}
+            </>
           )}
-          {panel?.narration && !blob && <div className="teleprompter">{panel.narration}</div>}
           {recording && <div className="rec-badge">● REC {elapsed.toFixed(1)}s</div>}
         </div>
+        {result?.camera && result.screen && <p className="muted small">Saved as two takes, screen and camera, that stay in sync.</p>}
+        <input className="full" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What are you showing? The director reads this." />
         {error && <div className="banner error">{error}</div>}
         <div className="modal-foot">
-          {!recording && !blob && (
-            <button className="record" disabled={!stream} onClick={start}>
+          {!recording && !result && (
+            <button className="record" disabled={usesCamera && !streams.camera} onClick={start}>
               ● Start recording
             </button>
           )}
@@ -164,13 +179,13 @@ export const Recorder: React.FC<{id: string; panels: StoryboardPanel[]; initialP
               ■ Stop
             </button>
           )}
-          {blob && !recording && (
+          {result && !recording && (
             <>
-              <button onClick={() => setBlob(null)} disabled={uploading}>
+              <button onClick={() => setResult(null)} disabled={uploading}>
                 Retake
               </button>
               <button className="primary" onClick={save} disabled={uploading}>
-                {uploading ? 'Processing…' : 'Use this take'}
+                {uploading ? 'Processing…' : 'Add to media'}
               </button>
             </>
           )}

@@ -2,15 +2,19 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {api, fileUrl} from '../api';
 import {timeScript} from '../runtime/script';
 import {CommentList} from './CommentList';
-import {COUNTDOWN_SEC, Teleprompter} from './Teleprompter';
-import type {ProjectState} from '../runtime/types';
+import {COUNTDOWN_SEC, Teleprompter, scriptRange} from './Teleprompter';
+import {newSyncGroup, openCamera, openScreen, record, uploadTake, type Recording} from '../recording';
+import {MediaLibrary} from './MediaLibrary';
+import type {ProjectState, Take} from '../runtime/types';
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
 export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, state}) => {
   const script = state.script;
   const timing = useMemo(() => (script?.lines.length ? timeScript(script) : null), [script]);
-  const [mode, setMode] = useState<'rehearse' | 'record' | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [withScreen, setWithScreen] = useState(false);
   const [commenting, setCommenting] = useState<string | null>(null);
   const panels = state.storyboard?.panels ?? [];
 
@@ -29,15 +33,24 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
     );
   }
 
-  const fullTakes = state.takes.filter((t) => t.fullTake);
+  const scripted = panels.filter((p) => timing.lines.some((l) => l.panelId === p.id));
+  const selected = picked ?? scripted.map((p) => p.id);
+  const all = selected.length === scripted.length;
+  // The newest teleprompter take covering each panel is what the video plays there.
+  const coverage = new Map<string, Take>();
+  for (const t of [...state.takes].sort((x, y) => y.createdAt.localeCompare(x.createdAt))) {
+    if (t.kind !== 'camera' && t.kind !== 'voice') continue;
+    for (const pid of t.panelIds ?? (t.fullTake ? scripted.map((p) => p.id) : [])) if (!coverage.has(pid)) coverage.set(pid, t);
+  }
+  const begin = (mode: Session['mode'], panelIds = selected) => setSession({mode, panelIds: scripted.filter((p) => panelIds.includes(p.id)).map((p) => p.id), withScreen});
+  const toggle = (pid: string) => setPicked(selected.includes(pid) ? selected.filter((x) => x !== pid) : [...selected, pid]);
+
   return (
     <div className="script-view">
       <div className="board-head">
         <div>
           <h1>Script</h1>
-          <p className="logline">
-            One continuous take, read top to bottom. The ball on the teleprompter keeps you in time with the animations.
-          </p>
+          <p className="logline">Read top to bottom on the teleprompter. The ball keeps you in time with the animations.</p>
         </div>
         <div className="board-stats">
           <div>
@@ -48,17 +61,45 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
           </div>
         </div>
       </div>
-      <div className="script-actions">
-        <button onClick={() => setMode('rehearse')}>▶ Rehearse on teleprompter</button>
-        <button className="record" onClick={() => setMode('record')}>
-          ● Record full take
-        </button>
-        {fullTakes.length > 0 && (
+      <section className="card record-card">
+        <div className="card-head">
+          <h3>Record</h3>
           <span className="muted small">
-            {fullTakes.length} full take{fullTakes.length > 1 ? 's' : ''} recorded · latest {fullTakes[fullTakes.length - 1].durationSec.toFixed(1)}s
+            {coverage.size}/{scripted.length} panels recorded
           </span>
-        )}
-      </div>
+        </div>
+        <p className="hint">
+          One take of the whole script looks most natural. If you stumble, re-record just the panels that need it; the video uses the newest take for each panel.
+        </p>
+        <div className="coverage">
+          {scripted.map((p) => {
+            const i = panels.indexOf(p);
+            const take = coverage.get(p.id);
+            return (
+              <button key={p.id} className={`cover-chip ${selected.includes(p.id) ? 'on' : ''} ${take ? 'done' : ''}`} onClick={() => toggle(p.id)} title={take ? `Recorded in “${take.label}”` : 'Not recorded yet'}>
+                <span className="dot" /> {i + 1}. {p.title}
+              </button>
+            );
+          })}
+          {!all && (
+            <button className="link" onClick={() => setPicked(null)}>
+              Select all
+            </button>
+          )}
+        </div>
+        <div className="script-actions">
+          <label className="small">
+            <input type="checkbox" checked={withScreen} onChange={(e) => setWithScreen(e.target.checked)} /> Also record my screen
+          </label>
+          <div className="spacer" />
+          <button disabled={!selected.length} onClick={() => begin('rehearse')}>
+            ▶ Rehearse
+          </button>
+          <button className="record" disabled={!selected.length} onClick={() => begin('record')}>
+            ● {all ? 'Record whole script' : `Record ${selected.length} panel${selected.length > 1 ? 's' : ''}`}
+          </button>
+        </div>
+      </section>
       <div className="script-lines">
         {timing.lines.map((line, i) => {
           const panelIndex = panels.findIndex((p) => p.id === line.panelId);
@@ -75,6 +116,11 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
                     <div className="label">Panel {panelIndex + 1}</div>
                     <b>{panel.title}</b>
                   </div>
+                  <div className="spacer" />
+                  <span className={`small ${coverage.has(panel.id) ? 'ok' : 'muted'}`}>{coverage.has(panel.id) ? '✓ recorded' : 'not recorded'}</span>
+                  <button className="ghost small" onClick={() => begin('record', [panel.id])}>
+                    ● {coverage.has(panel.id) ? 'Re-record' : 'Record'} this panel
+                  </button>
                 </div>
               )}
               <div className={`script-line ${line.kind === 'transition' ? 'transition' : ''}`}>
@@ -102,120 +148,109 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
           );
         })}
       </div>
-      {mode === 'rehearse' && <Rehearsal id={id} state={state} onClose={() => setMode(null)} />}
-      {mode === 'record' && <FullTakeRecorder id={id} state={state} onClose={() => setMode(null)} />}
+      <MediaLibrary id={id} state={state} />
+      {session && <PrompterSession id={id} state={state} session={session} onClose={() => setSession(null)} />}
     </div>
   );
 };
 
-const Rehearsal: React.FC<{id: string; state: ProjectState; onClose: () => void}> = ({id, state, onClose}) => {
-  const timing = useMemo(() => timeScript(state.script!), [state.script]);
-  const [zero] = useState(() => performance.now() + COUNTDOWN_SEC * 1000);
-  return (
-    <Teleprompter
-      projectId={id}
-      timing={timing}
-      panels={state.storyboard?.panels ?? []}
-      zero={zero}
-      onEnd={onClose}
-      onCancel={onClose}
-      cancelLabel="Close"
-      badge={<span className="rec-badge static">REHEARSAL</span>}
-    />
-  );
-};
+type Session = {mode: 'rehearse' | 'record'; panelIds: string[]; withScreen: boolean};
 
 /**
- * Records the whole script in one take. Recording starts with the countdown; the server trims the
- * countdown off so the take's time 0 is script time 0.
+ * Rehearses or records a range of panels on the teleprompter. Recording starts with the countdown; the
+ * server trims the countdown off, so the take's time 0 is script time range.from and it lines up with the
+ * script wherever it is used. A screen recorded alongside shares the take's clock.
  */
-const FullTakeRecorder: React.FC<{id: string; state: ProjectState; onClose: () => void}> = ({id, state, onClose}) => {
+const PrompterSession: React.FC<{id: string; state: ProjectState; session: Session; onClose: () => void}> = ({id, state, session, onClose}) => {
   const timing = useMemo(() => timeScript(state.script!), [state.script]);
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const panels = state.storyboard?.panels ?? [];
+  const range = useMemo(() => scriptRange(timing, session.panelIds)!, [timing, session.panelIds]);
+  const recording = session.mode === 'record';
+  const [camera, setCamera] = useState<MediaStream | null>(null);
   const [error, setError] = useState('');
-  const [zero, setZero] = useState<number | null>(null);
-  const [result, setResult] = useState<{blob: Blob; trim: number} | null>(null);
+  const [zero, setZero] = useState<number | null>(recording ? null : performance.now() + COUNTDOWN_SEC * 1000);
+  const [result, setResult] = useState<{camera: Blob; screen?: Blob; trim: number; screenTrim: number} | null>(null);
   const [uploading, setUploading] = useState(false);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const recStart = useRef(0);
-  const chunks = useRef<Blob[]>([]);
+  const active = useRef<{camera: Recording; screen?: Recording; screenStream?: MediaStream; start: number; screenStart: number} | null>(null);
   const live = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
+    if (!recording) return;
     let current: MediaStream | null = null;
-    navigator.mediaDevices
-      .getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}, video: {width: 1920, height: 1080, facingMode: 'user'}})
+    openCamera(true)
       .then((s) => {
         current = s;
-        setStream(s);
+        setCamera(s);
       })
       .catch((e) => setError(`Could not open the camera: ${e.message}`));
-    return () => current?.getTracks().forEach((t) => t.stop());
-  }, []);
+    return () => {
+      current?.getTracks().forEach((t) => t.stop());
+      active.current?.screenStream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [recording]);
 
   useEffect(() => {
-    if (live.current && stream) live.current.srcObject = stream;
-  }, [stream, zero, result]);
+    if (live.current && camera) live.current.srcObject = camera;
+  }, [camera, zero, result]);
 
-  const start = () => {
-    if (!stream) return;
+  const start = async () => {
+    if (!camera) return;
     setError('');
-    chunks.current = [];
-    const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm', ''];
-    for (const type of types) {
-      if (type && !MediaRecorder.isTypeSupported(type)) continue;
-      try {
-        const rec = new MediaRecorder(stream, type ? {mimeType: type} : undefined);
-        rec.ondataavailable = (e) => void (e.data.size && chunks.current.push(e.data));
-        rec.onerror = (e) => setError(`Recording failed: ${(e as ErrorEvent).error?.message ?? 'unknown error'}`);
-        recStart.current = performance.now();
-        rec.start(1000);
-        recorder.current = rec;
-        setZero(recStart.current + COUNTDOWN_SEC * 1000);
-        return;
-      } catch {
-        // Try the next format.
-      }
+    try {
+      // Ask for the screen first: the browser's picker must not eat into the countdown.
+      const screenStream = session.withScreen ? await openScreen(false) : undefined;
+      const fail = (m: string) => setError(m);
+      const screenRec = screenStream ? record(screenStream, fail) : undefined;
+      const screenStart = performance.now();
+      const cameraRec = record(camera, fail);
+      const startAt = performance.now();
+      active.current = {camera: cameraRec, screen: screenRec, screenStream, start: startAt, screenStart};
+      setResult(null);
+      setZero(startAt + COUNTDOWN_SEC * 1000);
+    } catch (e) {
+      setError((e as Error).message);
     }
-    setError('This browser could not start recording.');
   };
 
-  const finish = useCallback(() => {
-    const rec = recorder.current;
+  const finish = useCallback(async () => {
+    const a = active.current;
     const z = zero;
-    if (!rec || z === null) return;
-    recorder.current = null;
-    const done = () => {
-      setZero(null);
-      if (!chunks.current.length) return setError('The browser stopped recording without producing any data.');
-      setResult({blob: new Blob(chunks.current, {type: rec.mimeType || chunks.current[0].type}), trim: (z - recStart.current) / 1000});
-    };
-    if (rec.state === 'inactive') return done();
-    rec.onstop = done;
-    rec.stop();
-  }, [zero]);
-
-  const cancel = useCallback(() => {
-    const rec = recorder.current;
-    recorder.current = null;
-    if (rec && rec.state !== 'inactive') {
-      rec.onstop = null;
-      rec.stop();
+    if (!recording) return onClose();
+    if (!a || z === null) return;
+    active.current = null;
+    try {
+      const [cameraBlob, screenBlob] = await Promise.all([a.camera.stop(), a.screen?.stop()]);
+      a.screenStream?.getTracks().forEach((t) => t.stop());
+      setResult({camera: cameraBlob, screen: screenBlob, trim: (z - a.start) / 1000, screenTrim: (z - a.screenStart) / 1000});
+    } catch (e) {
+      setError((e as Error).message);
     }
     setZero(null);
-  }, []);
+  }, [zero, recording, onClose]);
+
+  const cancel = useCallback(() => {
+    const a = active.current;
+    active.current = null;
+    a?.camera.cancel();
+    a?.screen?.cancel();
+    a?.screenStream?.getTracks().forEach((t) => t.stop());
+    if (!recording) onClose();
+    setZero(null);
+  }, [recording, onClose]);
+
+  const titles = session.panelIds.map((pid) => panels.findIndex((p) => p.id === pid) + 1).filter((n) => n > 0);
+  const label = titles.length === panels.length ? 'Whole script' : `Panel${titles.length > 1 ? 's' : ''} ${titles.join(', ')}`;
 
   const save = async () => {
     if (!result) return;
     setUploading(true);
     try {
-      const form = new FormData();
-      form.append('file', result.blob, `take.${result.blob.type.includes('mp4') ? 'mp4' : 'webm'}`);
-      form.append('kind', 'camera');
-      form.append('fullTake', 'true');
-      form.append('trimStartSec', String(result.trim));
-      form.append('label', 'Full take');
-      await api(`/api/projects/${id}/takes`, {body: form});
+      const common = {scriptStartSec: range.from, scriptEndSec: range.until, panelIds: session.panelIds, source: 'recording' as const};
+      const syncGroup = result.screen ? newSyncGroup() : undefined;
+      await Promise.all([
+        uploadTake(id, result.camera, {...common, kind: 'camera', trimStartSec: result.trim, label, syncGroup}),
+        result.screen && uploadTake(id, result.screen, {...common, kind: 'screen', trimStartSec: result.screenTrim, label: `${label} (screen)`, syncGroup}),
+      ]);
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -223,7 +258,7 @@ const FullTakeRecorder: React.FC<{id: string; state: ProjectState; onClose: () =
     }
   };
 
-  const playbackUrl = useMemo(() => (result ? URL.createObjectURL(result.blob) : null), [result]);
+  const playbackUrl = useMemo(() => (result ? URL.createObjectURL(result.camera) : null), [result]);
   useEffect(() => () => void (playbackUrl && URL.revokeObjectURL(playbackUrl)), [playbackUrl]);
 
   if (zero !== null) {
@@ -231,13 +266,14 @@ const FullTakeRecorder: React.FC<{id: string; state: ProjectState; onClose: () =
       <Teleprompter
         projectId={id}
         timing={timing}
-        panels={state.storyboard?.panels ?? []}
+        panels={panels}
+        range={range}
         zero={zero}
-        background={<video key="live" ref={live} autoPlay muted playsInline className="mirror" />}
-        badge={<span className="rec-badge static">● REC</span>}
+        background={recording ? <video key="live" ref={live} autoPlay muted playsInline className="mirror" /> : undefined}
+        badge={<span className="rec-badge static">{recording ? `● REC${session.withScreen ? ' + SCREEN' : ''}` : 'REHEARSAL'}</span>}
         onEnd={finish}
         onCancel={cancel}
-        cancelLabel="Cancel take"
+        cancelLabel={recording ? 'Cancel take' : 'Close'}
       />
     );
   }
@@ -246,14 +282,15 @@ const FullTakeRecorder: React.FC<{id: string; state: ProjectState; onClose: () =
     <div className="modal-backdrop">
       <div className="modal recorder">
         <div className="modal-head">
-          <h2>Record the full take</h2>
+          <h2>Record · {label}</h2>
           <button className="ghost" onClick={onClose}>
             ✕
           </button>
         </div>
         <p className="muted">
-          Read the whole script in one go ({timing.duration.toFixed(0)}s). After a {COUNTDOWN_SEC}-second countdown the current line appears at the top of the screen, right under your
-          camera, and the ball lands on each word when you should say it. Recording stops on its own at the end; Esc cancels.
+          {(range.until - range.from).toFixed(0)}s on the teleprompter. After a {COUNTDOWN_SEC}-second countdown the current line sits at the top of the screen, right under your camera,
+          and the ball lands on each word when you should say it. Recording stops on its own; Esc cancels.
+          {session.withScreen && ' Your browser will ask which screen or window to record first.'}
         </p>
         <div className="rec-stage">
           {result && playbackUrl ? (
@@ -262,6 +299,7 @@ const FullTakeRecorder: React.FC<{id: string; state: ProjectState; onClose: () =
             <video key="live" ref={live} autoPlay muted playsInline className="mirror" />
           )}
         </div>
+        {result?.screen && <p className="muted small">Screen recording captured too ({(result.screen.size / 1e6).toFixed(1)} MB). It will be kept whole, in sync with this take.</p>}
         {error && <div className="banner error">{error}</div>}
         <div className="modal-foot">
           {result ? (
@@ -274,7 +312,7 @@ const FullTakeRecorder: React.FC<{id: string; state: ProjectState; onClose: () =
               </button>
             </>
           ) : (
-            <button className="record" disabled={!stream} onClick={start}>
+            <button className="record" disabled={!camera} onClick={start}>
               ● Start ({COUNTDOWN_SEC}s countdown)
             </button>
           )}

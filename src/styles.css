@@ -1210,3 +1210,129 @@ button.record.active {
 .lane-line.transition {
   border-color: var(--accent-2);
 }
+
+/* Flow */
+.tabs button:disabled {
+  opacity: 0.35;
+}
+.tabs button.done .step {
+  background: var(--accent-2);
+  color: #0d0b1f;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ok {
+  color: var(--accent-2);
+}
+
+/* Script recording */
+.record-card {
+  margin: 4px 0 22px;
+}
+.record-card .script-actions {
+  margin: 12px 0 0;
+}
+.coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cover-chip {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  color: var(--muted);
+}
+.cover-chip.on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.cover-chip .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 4px;
+  background: #444456;
+}
+.cover-chip.done .dot {
+  background: var(--accent-2);
+}
+.script-panel .spacer {
+  flex: 1;
+}
+
+/* Media */
+.media-library {
+  margin-top: 20px;
+}
+.empty-media {
+  margin-top: 20px;
+  text-align: left;
+}
+.upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.upload-form select {
+  flex: 1;
+}
+.media-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.media-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.media-name {
+  background: none;
+  border: none;
+  padding: 0;
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-note {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.media-list video,
+.media-list audio {
+  flex-basis: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  background: #000;
+}
+.rec-stage .cam-pip {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 26%;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.rec-stage video:not(.cam-pip) {
+  object-fit: contain;
+}
+input.full {
+  width: 100%;
+  margin-top: 10px;
+}

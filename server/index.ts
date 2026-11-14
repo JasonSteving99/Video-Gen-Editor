@@ -12,6 +12,7 @@ import {
   PROJECTS,
   ROOT,
   addTake,
+  editTakes,
   appendChat,
   broadcast,
   createProject,
@@ -141,41 +142,76 @@ app.patch(
   }),
 );
 
-// Browser recordings arrive as variable-frame-rate WebM, which seeks badly. Re-encode to
-// constant 30 fps MP4 (camera) or AAC (voice) so the player and renderer can cut anywhere.
-const upload = multer({dest: os.tmpdir(), limits: {fileSize: 2 * 1024 ** 3}});
+// Browser recordings arrive as variable-frame-rate WebM, which seeks badly. Re-encode everything to
+// constant 30 fps MP4 (video) or AAC (voice) so the player and renderer can cut anywhere.
+const upload = multer({dest: os.tmpdir(), limits: {fileSize: 4 * 1024 ** 3}});
 app.post(
   '/api/projects/:id/takes',
   upload.single('file'),
   route(async (req, res) => {
     const id = pid(req);
     if (!req.file) throw new Error('No file uploaded.');
-    const kind = req.body.kind === 'voice' ? 'voice' : 'camera';
+    const body = req.body as Record<string, string | undefined>;
+    const kind: Take['kind'] = body.kind === 'voice' ? 'voice' : body.kind === 'screen' ? 'screen' : 'camera';
     const takeId = newId('take');
-    const file = `${takeId}.${kind === 'camera' ? 'mp4' : 'm4a'}`;
+    const file = `${takeId}.${kind === 'voice' ? 'm4a' : 'mp4'}`;
     const output = path.join(projectDir(id), 'media', file);
-    const video = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-r', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
-    // A full take starts recording during the teleprompter countdown; cut it so time 0 is script time 0.
-    const trim = Math.max(0, Number(req.body.trimStartSec) || 0);
-    const args = ['-y', '-i', req.file.path, ...(trim ? ['-ss', trim.toFixed(3)] : []), ...(kind === 'camera' ? video : ['-vn']), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', output];
+    // Teleprompter takes start recording during the countdown; cut it so time 0 is the script time in scriptStartSec.
+    const trim = Math.max(0, Number(body.trimStartSec) || 0);
+    const video = ['-vf', "scale='min(1920,iw)':-2", '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-r', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
+    const args = ['-y', '-i', req.file.path, ...(trim ? ['-ss', trim.toFixed(3)] : []), ...(kind === 'voice' ? ['-vn'] : video), '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', output];
     try {
       await run('ffmpeg', args, {maxBuffer: 1 << 26});
     } finally {
       await fs.rm(req.file.path, {force: true});
     }
-    const {stdout} = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', output]);
+    const {stdout} = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', output]);
+    const probe = JSON.parse(stdout) as {format: {duration: string}; streams: {codec_type: string; width?: number; height?: number}[]};
+    const videoStream = probe.streams.find((st) => st.codec_type === 'video');
+    const num = (v: string | undefined) => (v === undefined || v === '' || isNaN(Number(v)) ? undefined : Math.round(Number(v) * 1000) / 1000);
     const take: Take = {
       id: takeId,
       kind,
       file,
-      durationSec: Math.round(Number(stdout) * 100) / 100,
-      panelId: req.body.panelId || undefined,
-      label: req.body.label || undefined,
-      ...(req.body.fullTake === 'true' && {fullTake: true}),
+      durationSec: Math.round(Number(probe.format.duration) * 100) / 100,
+      source: body.source === 'upload' ? 'upload' : 'recording',
+      hasAudio: probe.streams.some((st) => st.codec_type === 'audio'),
+      ...(videoStream && {width: videoStream.width, height: videoStream.height}),
+      ...(body.panelId && {panelId: body.panelId}),
+      ...(body.label && {label: body.label}),
+      ...(body.note && {note: body.note}),
+      ...(num(body.scriptStartSec) !== undefined && {scriptStartSec: num(body.scriptStartSec)}),
+      ...(num(body.scriptEndSec) !== undefined && {scriptEndSec: num(body.scriptEndSec)}),
+      ...(body.panelIds && {panelIds: JSON.parse(body.panelIds) as string[]}),
+      ...(body.syncGroup && {syncGroup: body.syncGroup}),
       createdAt: new Date().toISOString(),
     };
     await addTake(id, take);
     res.json(take);
+  }),
+);
+
+app.patch(
+  '/api/projects/:id/takes/:tid',
+  route(async (req, res) => {
+    const {label, note} = req.body as Partial<Take>;
+    await editTakes(pid(req), (all) => all.map((t) => (t.id === req.params.tid ? {...t, ...(label !== undefined && {label}), ...(note !== undefined && {note})} : t)));
+    res.json({ok: true});
+  }),
+);
+
+// Deleting a take removes its file too; the user confirms in the app.
+app.delete(
+  '/api/projects/:id/takes/:tid',
+  route(async (req, res) => {
+    const id = pid(req);
+    let removed: Take | undefined;
+    await editTakes(id, (all) => {
+      removed = all.find((t) => t.id === req.params.tid);
+      return all.filter((t) => t !== removed);
+    });
+    if (removed) await fs.rm(path.join(projectDir(id), 'media', removed.file), {force: true});
+    res.json({ok: true});
   }),
 );
 
@@ -224,12 +260,18 @@ app.post(
 app.use('/files', express.static(PROJECTS, {dotfiles: 'deny'}));
 
 await fs.mkdir(PROJECTS, {recursive: true});
-watchProjects();
 
 // Vite serves the app and hot-reloads scenes as the agent writes them, over the same port.
 const server = http.createServer(app);
 const vite = await createVite({root: ROOT, server: {middlewareMode: true, hmr: {server, overlay: false}}, appType: 'spa'});
 app.use(vite.middlewares);
+
+// Vite does not watch projects/. When the agent edits a scene, drop Vite's cached transform so the
+// browser's next import (with a new ?t= from the scene's mtime) gets the new code, without a reload.
+watchProjects((file) => {
+  if (!/\.(tsx?|jsx?)$/.test(file)) return;
+  for (const mod of vite.moduleGraph.getModulesByFile(file) ?? []) vite.moduleGraph.invalidateModule(mod);
+});
 
 const port = Number(process.env.PORT || 5173);
 server.listen(port, () => {

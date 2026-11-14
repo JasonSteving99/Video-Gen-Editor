@@ -27,6 +27,8 @@ export interface StoryboardPanel {
   transition?: TransitionType;
   /** Path to an SVG frame, relative to the project folder (for example "storyboard/p1.svg"). */
   image?: string;
+  /** IDs of media (uploads, screen recordings) this panel uses. */
+  media?: string[];
 }
 
 export interface Storyboard {
@@ -68,10 +70,21 @@ export interface Segment {
   durationInFrames: number;
   /** File name in scenes/ without extension, such as "Intro". Required unless layout is "camera". */
   scene?: string;
-  /** Take ID from media/takes.json. Camera takes show video; voice takes play audio only. */
+  /**
+   * Speaker take ID from media/takes.json (camera shows video, voice plays audio), or "auto" for the newest
+   * teleprompter take that covers this segment's panel. Script-synced timelines treat a missing take as "auto".
+   */
   take?: string;
-  /** Frame inside the take where this segment starts. */
+  /** Frame inside the take where this segment starts. Omit to keep the take's clock (see sourceStart). */
   takeStartFrame?: number;
+  /** A video take (screen recording or upload) shown in the visual area, under the scene if there is one. */
+  screen?: string;
+  /** Frame inside the screen take where this segment starts. Omit to keep the take's clock. */
+  screenStartFrame?: number;
+  /** Volume of the screen take's own audio. Default: 0 when the segment has a speaker take, else 1. */
+  screenVolume?: number;
+  /** How the screen take fills the visual area. Default "contain". */
+  screenFit?: 'contain' | 'cover';
   pipCorner?: PipCorner;
   /** Camera thumbnail width as a fraction of the frame width ("pip" layout). The user sets it by dragging in the player. */
   pipSize?: number;
@@ -97,12 +110,26 @@ export interface Timeline {
 
 export interface Take {
   id: string;
-  kind: 'camera' | 'voice';
+  /** camera: the speaker (video + voice). voice: audio only. screen: any other video, recorded or uploaded. */
+  kind: 'camera' | 'voice' | 'screen';
   file: string;
   durationSec: number;
+  source?: 'recording' | 'upload';
   panelId?: string;
   label?: string;
-  /** A single take of the whole script, recorded with the teleprompter; its time 0 is script time 0. */
+  /** What the user says the clip is, for the agent. */
+  note?: string;
+  hasAudio?: boolean;
+  width?: number;
+  height?: number;
+  /** Recorded on the teleprompter: the take's time 0 is this script time. */
+  scriptStartSec?: number;
+  scriptEndSec?: number;
+  /** Panels the teleprompter take covers. */
+  panelIds?: string[];
+  /** Takes recorded at the same moment (screen + camera) share a group and a clock. */
+  syncGroup?: string;
+  /** Older full-script takes; same as scriptStartSec 0. */
   fullTake?: boolean;
   createdAt: string;
 }
