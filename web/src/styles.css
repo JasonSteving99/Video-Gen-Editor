@@ -799,6 +799,48 @@
   background: var(--panel-2);
   color: var(--accent);
 }
+/* Teleprompter pacing, in the record controls. */
+.pace-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+.pace-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.pace-row .segmented {
+  border-color: var(--line-soft);
+  border-radius: 10px;
+  padding: 2px;
+  gap: 2px;
+  background: var(--paper-2);
+}
+.pace-row .segmented button {
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.pace-row .segmented button.active {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+.pace-note {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.record-card {
+  grid-column: 1 / -1;
+}
+.record-card .record-dock-head h2 {
+  font-size: 15px;
+}
 .rec-controls select {
   flex: 1;
 }
@@ -870,7 +912,8 @@ button.record.active {
 .prompter {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  /* Above everything in the studio (its top bar is 30); it's rendered on <body>. */
+  z-index: 1000;
   background: #000;
   color: #fff;
   overflow: hidden;
@@ -890,18 +933,26 @@ button.record.active {
   top: 0;
   left: 0;
   right: 0;
-  padding: 8px 6vw 22px;
+  padding: 4px 24px 20px;
   background: linear-gradient(rgba(0, 0, 0, 0.92) 70%, transparent);
   text-align: center;
+}
+/* A narrow reading column centred under the camera: long lines wrap downward instead of running
+   across the screen, so the eyes barely move sideways on camera. */
+.prompter-top > * {
+  max-width: min(640px, 56vw);
+  margin-inline: auto;
 }
 .karaoke {
   position: relative;
   display: inline-block;
-  padding-top: 34px;
-  font-size: clamp(30px, 3.6vw, 56px);
+  padding-top: 24px;
+  font-size: clamp(24px, 2.3vw, 34px);
   font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  /* Room between wrapped rows for the ball over a second-row word. */
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
 .karaoke span {
   color: rgba(255, 255, 255, 0.55);
@@ -914,18 +965,20 @@ button.record.active {
 }
 .karaoke .ball {
   position: absolute;
-  left: -9px;
-  top: -26px;
-  width: 18px;
-  height: 18px;
+  left: -6px;
+  top: -12px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--warn);
   box-shadow: 0 0 18px rgba(233, 185, 73, 0.7);
 }
 .prompter-next {
-  margin-top: 10px;
-  font-size: clamp(18px, 1.8vw, 28px);
+  margin-top: 8px;
+  font-size: clamp(15px, 1.3vw, 20px);
+  line-height: 1.35;
   color: rgba(255, 255, 255, 0.4);
+  text-wrap: balance;
 }
 .prompter-count {
   position: absolute;
@@ -938,18 +991,20 @@ button.record.active {
 }
 .prompter-side {
   position: absolute;
-  right: 24px;
-  bottom: 80px;
-  width: 300px;
+  right: 20px;
+  bottom: 72px;
+  width: 220px;
+  opacity: 0.7;
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .prompter-card {
-  background: rgba(31, 33, 36, 0.9);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 10px 12px;
+  background: rgba(15, 20, 28, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  padding: 8px 10px;
 }
 .prompter-card img {
   width: 100%;
@@ -963,12 +1018,18 @@ button.record.active {
 }
 .prompter-foot {
   position: absolute;
-  left: 24px;
-  right: 24px;
-  bottom: 24px;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  font-size: 13px;
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+.prompter-foot:hover {
+  opacity: 1;
 }
 .prompter-progress {
   flex: 1;
@@ -980,6 +1041,49 @@ button.record.active {
 .prompter-progress div {
   height: 100%;
   background: var(--warn);
+}
+/* Self-paced teleprompter: what to press, shown when the line is read. */
+.prompter-next.waiting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.prompter-key,
+.prompter-keys kbd {
+  font-family: inherit;
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+/* Buttons over the black prompter (they'd inherit white text on the default white button). */
+.prompter-foot button {
+  flex: none;
+  padding: 5px 11px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+.prompter-foot button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+.prompter-keys {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+}
+.prompter-keys kbd {
+  font-size: 12px;
+  padding: 1px 6px;
+  animation: none;
 }
 .rec-badge.static {
   position: static;
@@ -1055,4 +1159,9 @@ input.full {
 }
 .mono {
   font-variant-numeric: tabular-nums;
+}
+
+/* The take's start/review dialog is rendered on <body>, above the studio's top bar. */
+.modal-backdrop.recorder-backdrop {
+  z-index: 1000;
 }

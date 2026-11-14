@@ -138,19 +138,50 @@ export function matchScript(script: Script, take: Take, heard: Heard[]): TakeAli
   }
 
   const matched = match.filter((j) => j >= 0).length / n;
+  // A self-paced take knows when each line began (the speaker pressed Space for it). Lines the
+  // transcription missed are placed there instead of at their planned time; if it missed most of
+  // the take, the marks alone time it.
+  const marks = new Map((take.lineMarks ?? []).map((m) => [m.id, m.at]));
+  const fromMark = (line: TimedLine, i: number) => {
+    const at = marks.get(line.id);
+    if (at === undefined) return null;
+    const nextAt = covered.slice(i + 1).map((l) => marks.get(l.id)).find((x) => x !== undefined);
+    return placeAt(line, at, nextAt);
+  };
+  const rounded = Math.round(matched * 1000) / 1000;
   if (matched < MIN_MATCHED) {
+    if (marks.size) {
+      const lines = covered.flatMap((line, i) => {
+        const words = fromMark(line, i);
+        return words ? [{id: line.id, text: line.text, words}] : [];
+      });
+      return {status: 'done', matched: rounded, markedLines: lines.length, lines};
+    }
     return {status: 'failed', matched, error: `Heard only ${Math.round(matched * 100)}% of the script in this take, so the video keeps the planned timing.`};
   }
   let base = 0;
-  const lines = covered.flatMap((line) => {
+  let markedLines = 0;
+  const lines = covered.flatMap((line, i) => {
     const times = line.words.map((_, k) => {
       const j = match[base + k];
       return j >= 0 ? {start: heard[j].start, end: Math.max(heard[j].start, heard[j].end)} : null;
     });
     base += line.words.length;
-    return times.some(Boolean) ? [{id: line.id, text: line.text, words: fillGaps(line, times)}] : [];
+    if (times.some(Boolean)) return [{id: line.id, text: line.text, words: fillGaps(line, times)}];
+    const words = fromMark(line, i);
+    if (!words) return [];
+    markedLines++;
+    return [{id: line.id, text: line.text, words}];
   });
-  return {status: 'done', matched: Math.round(matched * 1000) / 1000, lines};
+  return {status: 'done', matched: rounded, ...(markedLines && {markedLines}), lines};
+}
+
+/** A line's planned word timing, starting at `at` and squeezed to end before the next line's mark. */
+function placeAt(line: TimedLine, at: number, nextAt: number | undefined): Span[] {
+  const length = line.end - line.start;
+  const room = nextAt !== undefined ? Math.max(0.2, nextAt - at - 0.1) : length;
+  const scale = length > room ? room / length : 1;
+  return line.words.map((w) => ({start: at + (w.start - line.start) * scale, end: at + (w.end - line.start) * scale}));
 }
 
 type Span = {start: number; end: number};

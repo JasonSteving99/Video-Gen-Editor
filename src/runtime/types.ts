@@ -131,9 +131,18 @@ export interface Take {
   syncGroup?: string;
   /** Older full-script takes; same as scriptStartSec 0. */
   fullTake?: boolean;
+  /** Self-paced teleprompter takes: when the speaker moved on to each line (seconds in the take). */
+  lineMarks?: LineMark[];
   /** Teleprompter takes: when each script word was actually said, found by transcribing the take. */
   alignment?: TakeAlignment;
   createdAt: string;
+}
+
+export interface LineMark {
+  /** A script line id. */
+  id: string;
+  /** Seconds in the take when the speaker advanced to the line. */
+  at: number;
 }
 
 export interface TakeAlignment {
@@ -141,6 +150,8 @@ export interface TakeAlignment {
   error?: string;
   /** Share of the script's words that were heard in the take, 0 to 1. */
   matched?: number;
+  /** Lines placed from the speaker's line marks because their words weren't heard. */
+  markedLines?: number;
   /** The lines the take covers. Times are seconds in the take; text is the line as it was aligned. */
   lines?: {id: string; text: string; words: {start: number; end: number}[]}[];
 }

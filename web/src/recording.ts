@@ -1,5 +1,5 @@
 import {api} from './api';
-import type {Take} from '@studio/runtime/types';
+import type {LineMark, Take} from '@studio/runtime/types';
 
 // Browser recording shared by the teleprompter and the media recorder.
 
@@ -103,6 +103,8 @@ export interface TakeFields {
   scriptEndSec?: number;
   panelIds?: string[];
   syncGroup?: string;
+  /** Self-paced takes: when each line began. */
+  lineMarks?: LineMark[];
 }
 
 export function uploadTake(blob: Blob, fields: TakeFields): Promise<Take> {

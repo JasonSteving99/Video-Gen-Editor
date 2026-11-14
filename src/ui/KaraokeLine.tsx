@@ -40,7 +40,9 @@ export const KaraokeLine: React.FC<{words: {text: string; start: number; end: nu
       else {
         const p = Math.min(1, (t - words[i].start) / (words[i + 1].start - words[i].start));
         const sameRow = Math.abs(a.y - b.y) < 4;
-        ball = sameRow ? {x: a.x + (b.x - a.x) * p, y: a.y - 4 * BALL_HOP * p * (1 - p)} : p < 0.5 ? a : b;
+        // A full hop only on the first row; on a wrapped row it would arc into the text above.
+        const hop = Math.abs(a.y - centers[0].y) < 4 ? BALL_HOP : BALL_HOP / 4;
+        ball = sameRow ? {x: a.x + (b.x - a.x) * p, y: a.y - 4 * hop * p * (1 - p)} : p < 0.5 ? a : b;
       }
     }
   }

@@ -3,6 +3,7 @@ import {api, fileUrl, formatTime, type RenderStatus} from '../api';
 import {syncToScript, placeSegments, totalFrames} from '@studio/runtime/timeline';
 import {timeScript, type ScriptTiming} from '@studio/runtime/script';
 import {CommentList} from './CommentList';
+import {RecordDock, useRecorder} from './RecordDock';
 import {ChevronLeft, ChevronRight, Pause, Play} from 'lucide-react';
 import type {DirectorAt} from '../director';
 import {layoutLabel} from './StoryboardView';
@@ -33,6 +34,7 @@ export const VideoView: React.FC<{
   const [showResolved, setShowResolved] = useState(false);
   const duration = timeline ? totalFrames(timeline) : 1;
   const {frame, seek} = player;
+  const recorder = useRecorder(state);
 
   // The agent asked to show a frame (show_user).
   useEffect(() => {
@@ -67,6 +69,7 @@ export const VideoView: React.FC<{
 
   return (
     <div className="video-view">
+      {recorder.element}
       {player.errors.length > 0 && (
         <div className="banner error">
           {player.errors.map((e) => (
@@ -104,6 +107,18 @@ export const VideoView: React.FC<{
         onPickComment={select}
       />
       <div className="video-lower">
+        {recorder.timing && (
+          <RecordDock
+            recorder={recorder}
+            title="Takes"
+            className="card record-card"
+            hint={
+              recorder.coverage.size < recorder.scripted.length
+                ? 'Until a frame is recorded, the video plays it silently on the planned timing. Record it here; the video re-times itself to your delivery.'
+                : 'Every frame is recorded. Re-record any frame and the video re-times itself to the new take.'
+            }
+          />
+        )}
         <section className="card">
           <div className="card-head">
             <h3>Comments</h3>

@@ -13,7 +13,7 @@ import multer from 'multer';
 import {createServer as createVite} from 'vite';
 import {alignTake, resumeAlignments} from './align';
 import {PROJECT, ROOT, addTake, broadcast, editComments, editTakes, ensureProject, loadState, newId, subscribe, watchProject} from './store';
-import type {Comment, Take, Timeline} from '../src/runtime/types';
+import type {Comment, LineMark, Take, Timeline} from '../src/runtime/types';
 import {PIP_MAX, PIP_MIN} from '../src/runtime/timeline';
 
 const run = promisify(execFile);
@@ -144,6 +144,7 @@ app.post(
       ...(num(body.scriptEndSec) !== undefined && {scriptEndSec: num(body.scriptEndSec)}),
       ...(body.panelIds && {panelIds: JSON.parse(body.panelIds) as string[]}),
       ...(body.syncGroup && {syncGroup: body.syncGroup}),
+      ...(parseLineMarks(body.lineMarks) && {lineMarks: parseLineMarks(body.lineMarks)}),
       createdAt: new Date().toISOString(),
     };
     // Teleprompter speaker takes are transcribed in the background so the script's timing follows them.
@@ -154,6 +155,19 @@ app.post(
     res.json(take);
   }),
 );
+
+/** A self-paced take's line marks, if the form sent valid ones. */
+function parseLineMarks(raw: string | undefined): LineMark[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const marks = (JSON.parse(raw) as unknown[]).filter(
+      (m): m is LineMark => typeof (m as LineMark)?.id === 'string' && Number.isFinite((m as LineMark)?.at),
+    );
+    return marks.length ? marks.map((m) => ({id: m.id, at: Math.round(m.at * 1000) / 1000})) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 app.patch(
   '/api/project/takes/:tid',
