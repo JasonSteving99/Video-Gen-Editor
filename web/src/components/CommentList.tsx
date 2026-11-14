@@ -1,9 +1,8 @@
 import React, {useState} from 'react';
 import {api, describeTarget} from '../api';
-import type {Comment, CommentTarget} from '../runtime/types';
+import type {Comment, CommentTarget} from '@studio/runtime/types';
 
 export const CommentList: React.FC<{
-  id: string;
   comments: Comment[];
   fps: number;
   newTarget?: CommentTarget;
@@ -11,9 +10,9 @@ export const CommentList: React.FC<{
   onSelect?: (c: Comment) => void;
   showTarget?: boolean;
   autoFocus?: boolean;
-}> = ({id, comments, fps, newTarget, onAdd, onSelect, showTarget, autoFocus}) => {
+}> = ({comments, fps, newTarget, onAdd, onSelect, showTarget, autoFocus}) => {
   const [text, setText] = useState('');
-  const patch = (c: Comment, body: Partial<Comment>) => api(`/api/projects/${id}/comments/${c.id}`, {method: 'PATCH', body});
+  const patch = (c: Comment, body: Partial<Comment>) => api(`/api/project/comments/${c.id}`, {method: 'PATCH', body});
   return (
     <div className="comments">
       {comments.map((c) => (
@@ -28,7 +27,7 @@ export const CommentList: React.FC<{
             <button className="link" onClick={() => patch(c, {resolved: !c.resolved})}>
               {c.resolved ? 'Reopen' : 'Resolve'}
             </button>
-            <button className="link" onClick={() => api(`/api/projects/${id}/comments/${c.id}`, {method: 'DELETE'})}>
+            <button className="link" onClick={() => api(`/api/project/comments/${c.id}`, {method: 'DELETE'})}>
               Delete
             </button>
           </div>
@@ -44,7 +43,7 @@ export const CommentList: React.FC<{
             setText('');
           }}
         >
-          <input autoFocus={autoFocus} value={text} onChange={(e) => setText(e.target.value)} placeholder={`Comment on ${describeTarget(newTarget, fps).toLowerCase()}`} />
+          <input autoFocus={autoFocus} value={text} onChange={(e) => setText(e.target.value)} placeholder={newTarget.kind === 'panel' || newTarget.kind === 'line' ? 'Add a note for the director' : `Note on ${describeTarget(newTarget, fps).toLowerCase()}`} />
           <button className="primary small" disabled={!text.trim()}>
             Add
           </button>

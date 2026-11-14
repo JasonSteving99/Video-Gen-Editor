@@ -1,0 +1,13 @@
+# The agents the harness console offers. Regenerate the schema with `just agent-schema`.
+
+[[agents]]
+key = "storyboard-director"
+workflow_type = "StoryboardDirector"
+task_queue = "storyboard-director"
+label = "Storyboard Director"
+schema = "StoryboardDirector.schema.json"
+description = """
+Plans and builds a video with you: storyboard panels first, then the spoken script, then a Remotion
+video. Works in a Modal sandbox on its own directory of the shared studio volume; the session's
+files are served at the preview_url in its state. Chat to direct it; chat while it works to steer
+it; set_phase approves the storyboard ("script") or the script ("video")."""

@@ -9,8 +9,21 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "noEmit": true,
-    "types": ["node", "vite/client"],
-    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src", "server", "scripts"]
+  "include": [
+    "src/runtime",
+    "src/ui",
+    "src/player",
+    "server",
+    "scripts"
+  ]
 }

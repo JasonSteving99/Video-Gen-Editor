@@ -162,41 +162,19 @@ export interface Comment {
 
 export type Phase = 'storyboard' | 'script' | 'video';
 
-export interface ProjectMeta {
-  id: string;
-  name: string;
-  createdAt: string;
-  phase: Phase;
-  storyboardApprovedAt?: string;
-  scriptApprovedAt?: string;
-  sessionId?: string;
-  /** When the agent's last turn started; takes recorded after it are announced on the next turn. */
-  lastTurnAt?: string;
-  /** The prompt of a turn still in progress. It survives a server restart so the turn can be retried. */
-  pendingTurn?: {prompt: string; retried?: boolean};
-}
-
-export interface ChatEntry {
-  id: string;
-  role: 'user' | 'assistant' | 'tool' | 'error' | 'system';
-  text: string;
-  createdAt: string;
-}
-
+/** A project's files, as the studio runtime in the sandbox serves them. Phase, title, and whether
+ *  the director is working come from the agent session's state instead. */
 export interface ProjectState {
-  meta: ProjectMeta;
   storyboard: Storyboard | null;
   timeline: Timeline | null;
   script: Script | null;
   takes: Take[];
   comments: Comment[];
-  chat: ChatEntry[];
   renders: string[];
   /** Scene files in scenes/ with their modification time, so the app reloads edited scenes. */
   scenes: {name: string; file: string; mtime: number}[];
   /** Files the agent wrote that do not parse, with the error. */
   problems: string[];
-  running: boolean;
 }
 
 export interface SceneProps {

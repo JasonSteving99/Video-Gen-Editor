@@ -1,7 +1,7 @@
 // Bundles one project into a Remotion site that renders its timeline, for stills and final renders.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {bundle} from '@remotion/bundler';
+import {bundle, type WebpackOverrideFn} from '@remotion/bundler';
 import {ensureBrowser, openBrowser, selectComposition} from '@remotion/renderer';
 import {placeSegments, syncToScript} from '../src/runtime/timeline';
 import {timeScript} from '../src/runtime/script';
@@ -11,6 +11,9 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 
 export async function prepare(projectArg: string) {
   const dir = path.resolve(projectArg);
+  // Remotion keeps its Chrome next to the nearest package.json above the working directory; run from the
+  // studio so a project stored elsewhere (e.g. on a Modal volume) uses the studio's copy instead of downloading its own.
+  process.chdir(ROOT);
   const timelineText = await fs.readFile(path.join(dir, 'timeline.json'), 'utf8').catch(() => {
     throw new Error('timeline.json does not exist yet.');
   });
@@ -43,7 +46,13 @@ registerRoot(() => (
   const entryPoint = path.join(dir, '.render', 'entry.tsx');
   await fs.writeFile(entryPoint, entry);
 
-  const [serveUrl] = await Promise.all([bundle({entryPoint, publicDir: path.join(dir, 'media')}), ensureBrowser()]);
+  // Projects can live outside the studio (e.g. on a Modal volume), where walking up from a scene
+  // never reaches the studio's node_modules; resolve packages from there as well.
+  const webpackOverride: WebpackOverrideFn = (config) => ({
+    ...config,
+    resolve: {...config.resolve, modules: [...(config.resolve?.modules ?? ['node_modules']), path.join(ROOT, 'node_modules')]},
+  });
+  const [serveUrl] = await Promise.all([bundle({entryPoint, publicDir: path.join(dir, 'media'), webpackOverride}), ensureBrowser()]);
   const browser = await openBrowser('chrome');
   const composition = await selectComposition({serveUrl, id: 'main', puppeteerInstance: browser});
   const synced = syncToScript(timeline, timing);

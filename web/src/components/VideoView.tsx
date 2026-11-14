@@ -1,79 +1,54 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {Player, type PlayerRef} from '@remotion/player';
-import {api, fileUrl, formatTime, useScenes, type RenderStatus} from '../api';
-import {VideoComposition, type CompositionProps} from '../runtime/VideoComposition';
-import {placeSegments, syncToScript, totalFrames} from '../runtime/timeline';
-import {lineAt, timeScript, type ScriptTiming} from '../runtime/script';
-import {KaraokeLine} from './Teleprompter';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {api, fileUrl, formatTime, type RenderStatus} from '../api';
+import {syncToScript, placeSegments, totalFrames} from '@studio/runtime/timeline';
+import {timeScript, type ScriptTiming} from '@studio/runtime/script';
 import {CommentList} from './CommentList';
-import {PipResizer} from './PipResizer';
-import {MediaLibrary} from './MediaLibrary';
+import {ChevronLeft, ChevronRight, Pause, Play} from 'lucide-react';
+import type {DirectorAt} from '../director';
 import {layoutLabel} from './StoryboardView';
-import type {Comment, CommentTarget, ProjectState, Timeline} from '../runtime/types';
+import {useRemotePlayer, type RemotePlayer} from '../usePlayer';
+import type {Focus} from '../focus';
+import type {Comment, CommentTarget, Phase, ProjectState, Timeline} from '@studio/runtime/types';
 
-export const VideoView: React.FC<{id: string; state: ProjectState; render: RenderStatus | null}> = ({id, state, render}) => {
+// The player itself runs in the session's sandbox (it compiles the agent's scenes there) and is
+// embedded here; this view drives it and draws the transport, timeline, comments, and renders.
+export const VideoView: React.FC<{
+  state: ProjectState;
+  render: RenderStatus | null;
+  previewUrl: string;
+  phase: Phase;
+  busy: boolean;
+  focus?: Focus | null;
+  /** Nobody's here: unload the player so it doesn't keep the sandbox awake. */
+  away?: boolean;
+  director?: DirectorAt | null;
+}> = ({state, render, previewUrl, phase, busy, focus, away, director}) => {
   const {takes} = state;
-  const {scenes, errors} = useScenes(id, state.scenes);
-  // A thumbnail size being dragged, shown before it is saved; cleared once the saved timeline arrives.
-  const [resize, setResize] = useState<{segmentId: string; pipSize: number; saved?: boolean} | null>(null);
-  const [resizeError, setResizeError] = useState('');
-  useEffect(() => setResize((r) => (r?.saved ? null : r)), [state.timeline]);
+  const iframe = useRef<HTMLIFrameElement>(null);
+  const player = useRemotePlayer(iframe);
   const timing = useMemo(() => (state.script?.lines.length ? timeScript(state.script, takes) : null), [state.script, takes]);
-  // The timeline as played: the dragged thumbnail size applied, and segments sized from the script when syncToScript is on.
-  const timeline = useMemo(() => {
-    const resized =
-      state.timeline && resize
-        ? {...state.timeline, segments: state.timeline.segments.map((s) => (s.id === resize.segmentId ? {...s, pipSize: resize.pipSize} : s))}
-        : state.timeline;
-    return resized ? syncToScript(resized, timing) : null;
-  }, [state.timeline, resize, timing]);
+  const timeline = useMemo(() => (state.timeline ? syncToScript(state.timeline, timing) : null), [state.timeline, timing]);
   const [showLyrics, setShowLyrics] = useState(true);
-  const onResize = (segmentId: string, pipSize: number, commit: boolean) => {
-    setResize({segmentId, pipSize});
-    if (!commit) return;
-    setResizeError('');
-    api(`/api/projects/${id}/segments/${segmentId}`, {method: 'PATCH', body: {pipSize}})
-      .then(() => setResize((r) => (r ? {...r, saved: true} : r)))
-      .catch((e: Error) => {
-        setResize(null);
-        setResizeError(`Could not save the thumbnail size: ${e.message}`);
-      });
-  };
-  const player = useRef<PlayerRef>(null);
-  const [frame, setFrame] = useState(0);
   const [selection, setSelection] = useState<CommentTarget | null>(null);
   const [showResolved, setShowResolved] = useState(false);
-
-  const mediaUrl = useCallback((file: string) => fileUrl(id, `media/${file}`), [id]);
-  const inputProps = useMemo<CompositionProps | null>(() => (timeline ? {timeline, scenes, takes, mediaUrl, timing} : null), [timeline, scenes, takes, mediaUrl, timing]);
   const duration = timeline ? totalFrames(timeline) : 1;
-  const ready = !!inputProps;
+  const {frame, seek} = player;
 
+  // The agent asked to show a frame (show_user).
   useEffect(() => {
-    const p = player.current;
-    if (!p) return;
-    const onFrame = (e: {detail: {frame: number}}) => setFrame(e.detail.frame);
-    p.addEventListener('frameupdate', onFrame);
-    p.addEventListener('seeked', onFrame);
-    return () => {
-      p.removeEventListener('frameupdate', onFrame);
-      p.removeEventListener('seeked', onFrame);
-    };
-  }, [ready]);
+    if (focus?.view === 'video' && typeof focus.frame === 'number' && player.info && player.info !== 'empty') seek(focus.frame);
+  }, [focus?.nonce, player.info]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => player.send({type: 'lyrics', show: showLyrics}), [showLyrics, player.info]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const seek = (f: number) => {
-    player.current?.pause();
-    player.current?.seekTo(Math.max(0, Math.min(duration - 1, Math.round(f))));
-  };
-
-  if (!timeline || !inputProps) {
+  if (!timeline) {
     return (
-      <div className="empty">
-        <h2>No video yet</h2>
-        <p className="muted">
-          {state.meta.phase !== 'video'
+      <div className="board-empty">
+        <div className="ghost-player" aria-hidden />
+        <h1>{director?.area === 'video' ? 'The director is building the video' : 'No video yet'}</h1>
+        <p>
+          {phase !== 'video'
             ? 'Approve the storyboard and then the script; the director then turns each panel into an animated scene here.'
-            : state.running
+            : busy
               ? 'The director is building scenes. The player appears as soon as timeline.json exists.'
               : 'Ask the director to build the video from the storyboard.'}
         </p>
@@ -92,32 +67,24 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
 
   return (
     <div className="video-view">
-      {errors.length > 0 && (
+      {player.errors.length > 0 && (
         <div className="banner error">
-          {errors.map((e) => (
+          {player.errors.map((e) => (
             <div key={e}>{e}</div>
           ))}
         </div>
       )}
-      <div className="player-wrap">
-        <Player
-          ref={player}
-          component={VideoComposition}
-          inputProps={inputProps}
-          durationInFrames={duration}
-          fps={fps}
-          compositionWidth={timeline.width}
-          compositionHeight={timeline.height}
-          style={{width: '100%', aspectRatio: `${timeline.width} / ${timeline.height}`}}
-          acknowledgeRemotionLicense
-          clickToPlay
-          doubleClickToFullscreen
-          spaceKeyToPlayOrPause
-        />
-        <PipResizer player={player} timeline={timeline} takes={takes} frame={frame} onResize={onResize} />
-        {timing && showLyrics && <LyricsOverlay timing={timing} t={frame / timeline.fps} />}
+      <div className={`player-wrap ${director?.area === 'video' ? 'director-here' : ''}`} style={{aspectRatio: `${timeline.width} / ${timeline.height}`}}>
+        {director?.area === 'video' && <span className="presence-tag">Director: {director.doing.toLowerCase()}</span>}
+        {away ? (
+          <div className="player-loading">The player is unloaded while you’re away.</div>
+        ) : (
+          <>
+            <iframe ref={iframe} src={previewUrl} title="Video preview" allow="autoplay; fullscreen" />
+            {!player.info && <div className="player-loading">Loading the player…</div>}
+          </>
+        )}
       </div>
-      {resizeError && <div className="banner error">{resizeError}</div>}
       <Transport player={player} frame={frame} duration={duration} fps={fps} />
       {timing && (
         <label className="small muted lyrics-toggle">
@@ -146,19 +113,18 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
           </div>
           <p className="hint">Click the timeline to pick a frame, or drag across it to pick a range.</p>
           <CommentList
-            id={id}
             comments={visible}
             fps={fps}
             showTarget
             onSelect={select}
             newTarget={selection ?? {kind: 'frame', frame}}
-            onAdd={(text) => api(`/api/projects/${id}/comments`, {body: {target: selection ?? {kind: 'frame', frame}, text}})}
+            onAdd={(text) => api(`/api/project/comments`, {body: {target: selection ?? {kind: 'frame', frame}, text}})}
           />
         </section>
         <section className="card">
           <div className="card-head">
             <h3>Render</h3>
-            <button className="primary small" disabled={render?.progress !== undefined && !render.done && !render.error} onClick={() => api(`/api/projects/${id}/render`, {body: {}})}>
+            <button className="primary small" disabled={render?.progress !== undefined && !render.done && !render.error} onClick={() => api(`/api/project/render`, {body: {}})}>
               Render MP4
             </button>
           </div>
@@ -172,10 +138,10 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
           <ul className="renders">
             {state.renders.map((r) => (
               <li key={r}>
-                <a href={fileUrl(id, `renders/${r}`)} target="_blank" rel="noreferrer">
+                <a href={fileUrl(`renders/${r}`)} target="_blank" rel="noreferrer">
                   {r.replace(/T(\d\d)-(\d\d)-(\d\d).*/, ' $1:$2:$3')}
                 </a>
-                <a className="link" href={fileUrl(id, `renders/${r}`)} download>
+                <a className="link" href={fileUrl(`renders/${r}`)} download>
                   Download
                 </a>
               </li>
@@ -184,62 +150,33 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
           </ul>
         </section>
       </div>
-      <MediaLibrary id={id} state={state} />
     </div>
   );
 };
 
-const Transport: React.FC<{player: React.RefObject<PlayerRef | null>; frame: number; duration: number; fps: number}> = ({player, frame, duration, fps}) => {
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    const p = player.current;
-    if (!p) return;
-    const on = () => setPlaying(true);
-    const off = () => setPlaying(false);
-    p.addEventListener('play', on);
-    p.addEventListener('pause', off);
-    p.addEventListener('ended', off);
-    return () => {
-      p.removeEventListener('play', on);
-      p.removeEventListener('pause', off);
-      p.removeEventListener('ended', off);
-    };
-  }, [player]);
-  const step = (d: number) => {
-    player.current?.pause();
-    player.current?.seekTo(Math.max(0, Math.min(duration - 1, frame + d)));
-  };
+const Transport: React.FC<{player: RemotePlayer; frame: number; duration: number; fps: number}> = ({player, frame, duration, fps}) => {
+  const step = (d: number) => player.seek(Math.max(0, Math.min(duration - 1, frame + d)));
   return (
     <div className="transport">
       <button className="ghost" onClick={() => step(-fps)} title="Back 1 second">
-        ⏪
+        −1s
       </button>
-      <button className="ghost" onClick={() => step(-1)} title="Previous frame">
-        ‹
+      <button className="ghost" onClick={() => step(-1)} title="Previous frame" aria-label="Previous frame">
+        <ChevronLeft size={16} />
       </button>
-      <button className="play" onClick={() => player.current?.toggle()}>
-        {playing ? '❚❚' : '▶'}
+      <button className="play" onClick={() => player.send({type: 'toggle'})} aria-label={player.playing ? 'Pause' : 'Play'}>
+        {player.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
       </button>
-      <button className="ghost" onClick={() => step(1)} title="Next frame">
-        ›
+      <button className="ghost" onClick={() => step(1)} title="Next frame" aria-label="Next frame">
+        <ChevronRight size={16} />
       </button>
       <button className="ghost" onClick={() => step(fps)} title="Forward 1 second">
-        ⏩
+        +1s
       </button>
       <div className="timecode">
         {formatTime(frame, fps)} <span className="muted">/ {formatTime(duration, fps)}</span>
-        <span className="muted small"> · frame {frame}</span>
+        <span className="muted small frame-num">frame {frame}</span>
       </div>
-    </div>
-  );
-};
-
-const LyricsOverlay: React.FC<{timing: ScriptTiming; t: number}> = ({timing, t}) => {
-  const line = timing.lines[lineAt(timing, t)];
-  if (!line || t > line.end + (line.pauseAfterSec ?? 0.3) + 0.2) return null;
-  return (
-    <div className="lyrics">
-      <KaraokeLine key={line.id} words={line.words} t={t} />
     </div>
   );
 };
@@ -295,7 +232,7 @@ const Scrubber: React.FC<{
             key={s.id}
             className={`seg ${s.layout}`}
             style={{left: pct(s.from), width: pct(s.durationInFrames)}}
-            title={`${s.scene ?? 'camera'} · ${layoutLabel[s.layout]}`}
+            title={`${s.scene ?? 'Camera'}, ${layoutLabel[s.layout]}`}
           >
             <span>{panels.find((p) => p.id === s.panelId)?.title ?? s.scene ?? 'Camera'}</span>
             {s.transitionFrames > 0 && <i className="xfade" style={{width: `${(s.transitionFrames / s.durationInFrames) * 100}%`}} />}

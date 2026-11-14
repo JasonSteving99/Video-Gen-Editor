@@ -20,7 +20,7 @@ for (const arg of frameArgs) {
   const output = path.join(dir, '.render', `frame-${frame}.png`);
   try {
     await renderStill({composition, serveUrl, frame, output, puppeteerInstance: browser, overwrite: true});
-    console.log(`Wrote ${path.relative(process.cwd(), output) || output}`);
+    console.log(`Wrote ${path.relative(dir, output) || output}`);
   } catch (error) {
     failed = true;
     console.error(`Frame ${frame} failed: ${(error as Error).message}`);

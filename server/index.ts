@@ -1,3 +1,7 @@
+// The studio runtime: runs inside the session's Modal sandbox and serves ONE project (the session's
+// directory on the shared volume) over a public tunnel. The web app talks to it directly for the
+// project's files, uploads, and renders, and embeds its player page, which compiles the agent's
+// scenes with Vite. The agent itself runs elsewhere (Temporal worker); nothing here talks to it.
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
@@ -7,131 +11,87 @@ import {promisify} from 'node:util';
 import express from 'express';
 import multer from 'multer';
 import {createServer as createVite} from 'vite';
-import {EFFORT, MODEL, resumeInterruptedTurns, runAgent, stopAgent} from './agent';
 import {alignTake, resumeAlignments} from './align';
-import {
-  PROJECTS,
-  ROOT,
-  addTake,
-  editTakes,
-  appendChat,
-  broadcast,
-  createProject,
-  editComments,
-  listProjects,
-  loadState,
-  newId,
-  projectDir,
-  running,
-  subscribe,
-  updateMeta,
-  watchProjects,
-} from './store';
-import type {Comment, Phase, Take, Timeline} from '../src/runtime/types';
+import {PROJECT, ROOT, addTake, broadcast, editComments, editTakes, ensureProject, loadState, newId, subscribe, watchProject} from './store';
+import type {Comment, Take, Timeline} from '../src/runtime/types';
 import {PIP_MAX, PIP_MIN} from '../src/runtime/timeline';
 
 const run = promisify(execFile);
 const app = express();
+
+// The web app runs on another origin (and the project is nothing secret), so allow any.
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return void res.sendStatus(204);
+  next();
+});
 app.use(express.json({limit: '2mb'}));
 
 const route =
   (handler: (req: express.Request, res: express.Response) => Promise<unknown>) => (req: express.Request, res: express.Response) =>
     handler(req, res).catch((error: Error) => res.status(400).json({error: error.message}));
-const pid = (req: express.Request) => String(req.params.id);
 
-app.get('/api/info', (_req, res) => res.json({model: MODEL, effort: EFFORT}));
-app.get('/api/projects', route(async (_req, res) => res.json(await listProjects())));
-app.post('/api/projects', route(async (req, res) => res.json(await createProject(String(req.body.name || 'Untitled video')))));
-app.get('/api/projects/:id', route(async (req, res) => res.json(await loadState(pid(req)))));
+app.get('/health', (_req, res) => res.json({ok: true, project: PROJECT}));
+app.get('/api/project', route(async (_req, res) => res.json(await loadState())));
 
-const renderProgress = new Map<string, number>();
+type RenderEvent = {progress?: number; done?: string; error?: string};
+let renderProgress: number | undefined;
+const renderListeners = new Set<(e: RenderEvent) => void>();
+const emitRender = (e: RenderEvent) => renderListeners.forEach((l) => l(e));
 
 app.get(
-  '/api/projects/:id/events',
+  '/api/project/events',
   route(async (req, res) => {
-    const id = pid(req);
-    const state = await loadState(id);
+    const state = await loadState();
     res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive'});
     const send = (type: string, data: unknown) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
     send('state', state);
-    if (renderProgress.has(id)) send('render', {progress: renderProgress.get(id)});
-    const unsubscribe = subscribe(id, (s) => send('state', s));
-    const unsubscribeRender = subscribeRender(id, (r) => send('render', r));
+    if (renderProgress !== undefined) send('render', {progress: renderProgress});
+    const unsubscribe = subscribe((s) => send('state', s));
+    const onRender = (r: RenderEvent) => send('render', r);
+    renderListeners.add(onRender);
     const ping = setInterval(() => res.write(': ping\n\n'), 20000);
     req.on('close', () => {
       unsubscribe();
-      unsubscribeRender();
+      renderListeners.delete(onRender);
       clearInterval(ping);
     });
   }),
 );
 
 app.post(
-  '/api/projects/:id/chat',
-  route(async (req, res) => {
-    const id = pid(req);
-    const text = String(req.body.text ?? '').trim();
-    if (!text) throw new Error('Empty message.');
-    if (running.has(id)) throw new Error('The agent is still working. Wait for it to finish or press Stop.');
-    await appendChat(id, 'user', text);
-    void runAgent(id, text).catch((error: Error) => appendChat(id, 'error', error.message));
-    res.status(202).json({ok: true});
-  }),
-);
-
-app.post('/api/projects/:id/stop', route(async (req, res) => res.json((stopAgent(pid(req)), {ok: true}))));
-
-app.post(
-  '/api/projects/:id/phase',
-  route(async (req, res) => {
-    const id = pid(req);
-    const phase: Phase = req.body.phase === 'video' ? 'video' : req.body.phase === 'script' ? 'script' : 'storyboard';
-    const now = new Date().toISOString();
-    const {meta} = await loadState(id);
-    const order: Phase[] = ['storyboard', 'script', 'video'];
-    const forward = order.indexOf(phase) > order.indexOf(meta.phase);
-    await updateMeta(id, {phase, ...(forward && phase === 'script' && {storyboardApprovedAt: now}), ...(forward && phase === 'video' && {scriptApprovedAt: now})});
-    const notes: Record<Phase, string> = {
-      storyboard: 'Back to storyboarding.',
-      script: forward ? 'Storyboard approved. Writing the script.' : 'Back to the script.',
-      video: 'Script approved. Building the video.',
-    };
-    await appendChat(id, 'system', notes[phase]);
-    res.json({ok: true});
-  }),
-);
-
-app.post(
-  '/api/projects/:id/comments',
+  '/api/project/comments',
   route(async (req, res) => {
     const comment: Comment = {id: newId('c'), target: req.body.target, text: String(req.body.text), resolved: false, createdAt: new Date().toISOString()};
-    await editComments(pid(req), (all) => [...all, comment]);
+    await editComments((all) => [...all, comment]);
     res.json(comment);
   }),
 );
 app.patch(
-  '/api/projects/:id/comments/:cid',
+  '/api/project/comments/:cid',
   route(async (req, res) => {
     const {resolved, text} = req.body as Partial<Comment>;
-    await editComments(pid(req), (all) =>
+    await editComments((all) =>
       all.map((c) => (c.id === req.params.cid ? {...c, ...(resolved !== undefined && {resolved}), ...(text !== undefined && {text})} : c)),
     );
     res.json({ok: true});
   }),
 );
 app.delete(
-  '/api/projects/:id/comments/:cid',
+  '/api/project/comments/:cid',
   route(async (req, res) => {
-    await editComments(pid(req), (all) => all.filter((c) => c.id !== req.params.cid));
+    await editComments((all) => all.filter((c) => c.id !== req.params.cid));
     res.json({ok: true});
   }),
 );
 
 // The user resizes a segment's camera thumbnail by dragging it in the player.
 app.patch(
-  '/api/projects/:id/segments/:sid',
+  '/api/project/segments/:sid',
   route(async (req, res) => {
-    const file = path.join(projectDir(pid(req)), 'timeline.json');
+    const file = path.join(PROJECT, 'timeline.json');
     const timeline = JSON.parse(await fs.readFile(file, 'utf8')) as Timeline;
     const segment = timeline.segments.find((s) => s.id === req.params.sid);
     if (!segment) throw new Error(`No segment ${req.params.sid}`);
@@ -147,16 +107,15 @@ app.patch(
 // constant 30 fps MP4 (video) or AAC (voice) so the player and renderer can cut anywhere.
 const upload = multer({dest: os.tmpdir(), limits: {fileSize: 4 * 1024 ** 3}});
 app.post(
-  '/api/projects/:id/takes',
+  '/api/project/takes',
   upload.single('file'),
   route(async (req, res) => {
-    const id = pid(req);
     if (!req.file) throw new Error('No file uploaded.');
     const body = req.body as Record<string, string | undefined>;
     const kind: Take['kind'] = body.kind === 'voice' ? 'voice' : body.kind === 'screen' ? 'screen' : 'camera';
     const takeId = newId('take');
     const file = `${takeId}.${kind === 'voice' ? 'm4a' : 'mp4'}`;
-    const output = path.join(projectDir(id), 'media', file);
+    const output = path.join(PROJECT, 'media', file);
     // Teleprompter takes start recording during the countdown; cut it so time 0 is the script time in scriptStartSec.
     const trim = Math.max(0, Number(body.trimStartSec) || 0);
     const video = ['-vf', "scale='min(1920,iw)':-2", '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-r', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
@@ -190,97 +149,89 @@ app.post(
     // Teleprompter speaker takes are transcribed in the background so the script's timing follows them.
     const prompter = kind !== 'screen' && take.scriptStartSec !== undefined;
     if (prompter) take.alignment = {status: 'running'};
-    await addTake(id, take);
-    if (prompter) alignTake(id, take.id);
+    await addTake(take);
+    if (prompter) alignTake(take.id);
     res.json(take);
   }),
 );
 
 app.patch(
-  '/api/projects/:id/takes/:tid',
+  '/api/project/takes/:tid',
   route(async (req, res) => {
     const {label, note} = req.body as Partial<Take>;
-    await editTakes(pid(req), (all) => all.map((t) => (t.id === req.params.tid ? {...t, ...(label !== undefined && {label}), ...(note !== undefined && {note})} : t)));
+    await editTakes((all) => all.map((t) => (t.id === req.params.tid ? {...t, ...(label !== undefined && {label}), ...(note !== undefined && {note})} : t)));
     res.json({ok: true});
   }),
 );
 
 // Deleting a take removes its file too; the user confirms in the app.
 app.delete(
-  '/api/projects/:id/takes/:tid',
+  '/api/project/takes/:tid',
   route(async (req, res) => {
-    const id = pid(req);
     let removed: Take | undefined;
-    await editTakes(id, (all) => {
+    await editTakes((all) => {
       removed = all.find((t) => t.id === req.params.tid);
       return all.filter((t) => t !== removed);
     });
-    if (removed) await fs.rm(path.join(projectDir(id), 'media', removed.file), {force: true});
+    if (removed) await fs.rm(path.join(PROJECT, 'media', removed.file), {force: true});
     res.json({ok: true});
   }),
 );
 
-type RenderEvent = {progress?: number; done?: string; error?: string};
-const renderListeners = new Map<string, Set<(e: RenderEvent) => void>>();
-function subscribeRender(id: string, l: (e: RenderEvent) => void) {
-  if (!renderListeners.has(id)) renderListeners.set(id, new Set());
-  renderListeners.get(id)!.add(l);
-  return () => renderListeners.get(id)!.delete(l);
-}
-const emitRender = (id: string, e: RenderEvent) => renderListeners.get(id)?.forEach((l) => l(e));
-
 app.post(
-  '/api/projects/:id/render',
-  route(async (req, res) => {
-    const id = pid(req);
-    if (renderProgress.has(id)) throw new Error('A render is already running.');
-    renderProgress.set(id, 0);
-    emitRender(id, {progress: 0});
-    const child = spawn(path.join(ROOT, 'node_modules', '.bin', 'tsx'), [path.join(ROOT, 'scripts', 'render.ts'), projectDir(id)], {cwd: ROOT});
+  '/api/project/render',
+  route(async (_req, res) => {
+    if (renderProgress !== undefined) throw new Error('A render is already running.');
+    renderProgress = 0;
+    emitRender({progress: 0});
+    const child = spawn(path.join(ROOT, 'node_modules', '.bin', 'tsx'), [path.join(ROOT, 'scripts', 'render.ts'), PROJECT], {cwd: ROOT});
     let log = '';
     const onData = (chunk: Buffer) => {
       log = (log + chunk).slice(-4000);
       for (const line of String(chunk).split('\n')) {
         const m = /^progress ([\d.]+)/.exec(line);
         if (m) {
-          renderProgress.set(id, Number(m[1]));
-          emitRender(id, {progress: Number(m[1])});
+          renderProgress = Number(m[1]);
+          emitRender({progress: renderProgress});
         }
         const done = /^done (\S+)/.exec(line);
-        if (done) emitRender(id, {done: done[1]});
+        if (done) emitRender({done: done[1]});
       }
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
     child.on('close', (code) => {
-      renderProgress.delete(id);
-      if (code !== 0) emitRender(id, {error: log.trim().split('\n').slice(-6).join('\n')});
-      broadcast(id);
+      renderProgress = undefined;
+      if (code !== 0) emitRender({error: log.trim().split('\n').slice(-6).join('\n')});
+      broadcast();
     });
     res.status(202).json({ok: true});
   }),
 );
 
 // Storyboard frames, recordings, and renders.
-app.use('/files', express.static(PROJECTS, {dotfiles: 'deny'}));
+app.use('/files', express.static(PROJECT, {dotfiles: 'deny'}));
 
-await fs.mkdir(PROJECTS, {recursive: true});
+await ensureProject();
 
-// Vite serves the app and hot-reloads scenes as the agent writes them, over the same port.
+// Vite serves the player page and hot-reloads scenes as the agent writes them, over the same port.
 const server = http.createServer(app);
-const vite = await createVite({root: ROOT, server: {middlewareMode: true, hmr: {server, overlay: false}}, appType: 'spa'});
+const vite = await createVite({
+  root: ROOT,
+  server: {middlewareMode: true, hmr: {server, overlay: false}, fs: {allow: [ROOT, PROJECT]}},
+  appType: 'spa',
+});
 app.use(vite.middlewares);
 
-// Vite does not watch projects/. When the agent edits a scene, drop Vite's cached transform so the
-// browser's next import (with a new ?t= from the scene's mtime) gets the new code, without a reload.
-watchProjects((file) => {
+// Vite does not watch the project. When the agent edits a scene, drop Vite's cached transform so the
+// player's next import (with a new ?t= from the scene's mtime) gets the new code, without a reload.
+watchProject((file) => {
   if (!/\.(tsx?|jsx?)$/.test(file)) return;
   for (const mod of vite.moduleGraph.getModulesByFile(file) ?? []) vite.moduleGraph.invalidateModule(mod);
 });
 
-const port = Number(process.env.PORT || 5173);
+const port = Number(process.env.PORT || 8000);
 server.listen(port, () => {
-  console.log(`Storyboard Studio on http://localhost:${port} (agent: ${MODEL}, effort ${EFFORT})`);
-  void resumeInterruptedTurns();
+  console.log(`Studio runtime on http://localhost:${port} serving ${PROJECT}`);
   void resumeAlignments();
 });

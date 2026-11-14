@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {"@studio/*": ["../src/*"]}
+  },
+  "include": ["src", "../src/runtime", "../src/ui", "../src/player/protocol.ts"]
+}

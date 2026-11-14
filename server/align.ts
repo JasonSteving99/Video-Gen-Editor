@@ -4,7 +4,7 @@ import {promisify} from 'node:util';
 import {bare, timeScript, type TimedLine} from '../src/runtime/script';
 import {scriptStart} from '../src/runtime/media';
 import type {Script, Take, TakeAlignment} from '../src/runtime/types';
-import {editTakes, listProjects, loadState, projectDir} from './store';
+import {PROJECT, editTakes, loadState} from './store';
 
 // Aligns teleprompter takes to the script: transcribes the take with word timestamps (Whisper, run locally)
 // and matches the heard words to the script's words, so the video follows the speaker's real pace.
@@ -33,32 +33,30 @@ const isPrompterSpeaker = (t: Take) => (t.kind === 'camera' || t.kind === 'voice
 
 // One take at a time: transcription is CPU heavy.
 let queue: Promise<unknown> = Promise.resolve();
-export function alignTake(projectId: string, takeId: string): void {
-  queue = queue.then(() => align(projectId, takeId)).catch(() => {});
+export function alignTake(takeId: string): void {
+  queue = queue.then(() => align(takeId)).catch(() => {});
 }
 
 /** Aligns teleprompter takes that were never aligned or whose alignment a restart cut off. */
 export async function resumeAlignments(): Promise<void> {
-  for (const meta of await listProjects()) {
-    const {takes} = await loadState(meta.id).catch(() => ({takes: [] as Take[]}));
-    for (const t of takes) if (isPrompterSpeaker(t) && (!t.alignment || t.alignment.status === 'running')) alignTake(meta.id, t.id);
-  }
+  const {takes} = await loadState().catch(() => ({takes: [] as Take[]}));
+  for (const t of takes) if (isPrompterSpeaker(t) && (!t.alignment || t.alignment.status === 'running')) alignTake(t.id);
 }
 
-const setAlignment = (projectId: string, takeId: string, alignment: TakeAlignment) =>
-  editTakes(projectId, (all) => all.map((t) => (t.id === takeId ? {...t, alignment} : t)));
+const setAlignment = (takeId: string, alignment: TakeAlignment) =>
+  editTakes((all) => all.map((t) => (t.id === takeId ? {...t, alignment} : t)));
 
-async function align(projectId: string, takeId: string): Promise<void> {
-  const {script, takes} = await loadState(projectId);
+async function align(takeId: string): Promise<void> {
+  const {script, takes} = await loadState();
   const take = takes.find((t) => t.id === takeId);
   if (!take) return;
   try {
     if (!script?.lines.length) throw new Error('There is no script to align the take to.');
-    if (take.alignment?.status !== 'running') await setAlignment(projectId, takeId, {status: 'running'});
-    const heard = await transcribe(path.join(projectDir(projectId), 'media', take.file));
-    await setAlignment(projectId, takeId, matchScript(script, take, heard));
+    if (take.alignment?.status !== 'running') await setAlignment(takeId, {status: 'running'});
+    const heard = await transcribe(path.join(PROJECT, 'media', take.file));
+    await setAlignment(takeId, matchScript(script, take, heard));
   } catch (error) {
-    await setAlignment(projectId, takeId, {status: 'failed', error: (error as Error).message});
+    await setAlignment(takeId, {status: 'failed', error: (error as Error).message});
   }
 }
 

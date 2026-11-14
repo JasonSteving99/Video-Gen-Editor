@@ -1,16 +1,17 @@
 import React, {useRef, useState} from 'react';
+import {Mic, Monitor, Upload, Video, X, Circle} from 'lucide-react';
 import {api, fileUrl} from '../api';
 import {uploadTake} from '../recording';
 import {Recorder} from './Recorder';
-import type {ProjectState, Take} from '../runtime/types';
+import type {ProjectState, Take} from '@studio/runtime/types';
 
-const kindIcon: Record<Take['kind'], string> = {camera: '🎥', voice: '🎙', screen: '🖥'};
+const kindIcon: Record<Take['kind'], React.ReactNode> = {camera: <Video size={14} />, voice: <Mic size={14} />, screen: <Monitor size={14} />};
 
 /**
  * Every recording and upload in the project. Files are never cut: the video points into them, so any
  * part of a clip can be brought back later.
  */
-export const MediaLibrary: React.FC<{id: string; state: ProjectState}> = ({id, state}) => {
+export const MediaLibrary: React.FC<{state: ProjectState; onClose?: () => void}> = ({state, onClose}) => {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<File | null>(null);
   const [kind, setKind] = useState<Take['kind']>('screen');
@@ -37,7 +38,7 @@ export const MediaLibrary: React.FC<{id: string; state: ProjectState}> = ({id, s
     setBusy(true);
     setError('');
     try {
-      await uploadTake(id, pending, {kind, note, panelId, source: 'upload', label: pending.name.replace(/\.\w+$/, '')});
+      await uploadTake(pending, {kind, note, panelId, source: 'upload', label: pending.name.replace(/\.\w+$/, '')});
       setPending(null);
     } catch (e) {
       setError((e as Error).message);
@@ -46,33 +47,39 @@ export const MediaLibrary: React.FC<{id: string; state: ProjectState}> = ({id, s
   };
   const remove = async (t: Take) => {
     if (!confirm(`Delete “${t.label || t.id}”? The file is deleted too.`)) return;
-    await api(`/api/projects/${id}/takes/${t.id}`, {method: 'DELETE'});
+    await api(`/api/project/takes/${t.id}`, {method: 'DELETE'});
   };
   const editNote = async (t: Take) => {
     const next = prompt('What is in this clip? The director reads this.', t.note ?? '');
-    if (next !== null) await api(`/api/projects/${id}/takes/${t.id}`, {method: 'PATCH', body: {note: next}});
+    if (next !== null) await api(`/api/project/takes/${t.id}`, {method: 'PATCH', body: {note: next}});
   };
 
   const takes = [...state.takes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
-    <section className="card media-library">
-      <div className="card-head">
-        <h3>Media</h3>
-        <div className="row">
-          <button className="small" onClick={() => setRecording(true)}>
-            ● Record screen / camera
+    <section className="media-library">
+      <header className="float-head">
+        <h2>Media</h2>
+        {onClose && (
+          <button className="icon" onClick={onClose} aria-label="Close media">
+            <X size={16} />
           </button>
-          <button className="small" onClick={() => input.current?.click()}>
-            ⇪ Upload video
+        )}
+      </header>
+      <div className="media-body">
+        <div className="media-actions">
+          <button onClick={() => setRecording(true)}>
+            <Circle size={14} className="rec-icon" /> Record
+          </button>
+          <button onClick={() => input.current?.click()}>
+            <Upload size={14} /> Upload
           </button>
           <input ref={input} type="file" accept="video/*,audio/*" hidden onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} onClick={(e) => ((e.target as HTMLInputElement).value = '')} />
         </div>
-      </div>
-      <p className="hint">Screen recordings and clips the director can cut to. Files stay whole; the video only points into them.</p>
+        <p className="hint">Screen recordings and clips the director can cut to. Files stay whole; the video only points into them.</p>
       {pending && (
         <div className="upload-form">
           <div className="small">
-            <b>{pending.name}</b> · {(pending.size / 1e6).toFixed(1)} MB
+            <b>{pending.name}</b> ({(pending.size / 1e6).toFixed(1)} MB)
           </div>
           <div className="row">
             <select value={kind} onChange={(e) => setKind(e.target.value as Take['kind'])}>
@@ -109,8 +116,8 @@ export const MediaLibrary: React.FC<{id: string; state: ProjectState}> = ({id, s
               {kindIcon[t.kind]} {t.label || t.id}
             </button>
             <span className="muted small">
-              {t.durationSec.toFixed(1)}s{t.syncGroup ? ' · synced pair' : ''}
-              {t.panelIds ? ' · teleprompter' : t.panelId && panelName(t.panelId) ? ` · ${panelName(t.panelId)}` : ''}
+              {t.durationSec.toFixed(1)}s{t.syncGroup ? ', synced pair' : ''}
+              {t.panelIds ? ', teleprompter take' : t.panelId && panelName(t.panelId) ? `, for ${panelName(t.panelId)}` : ''}
             </span>
             <button className="link" onClick={() => editNote(t)}>
               {t.note ? 'Note' : 'Add note'}
@@ -121,15 +128,16 @@ export const MediaLibrary: React.FC<{id: string; state: ProjectState}> = ({id, s
             {t.note && <div className="media-note">{t.note}</div>}
             {preview?.id === t.id &&
               (t.kind === 'voice' ? (
-                <audio src={fileUrl(id, `media/${t.file}`)} controls autoPlay />
+                <audio src={fileUrl(`media/${t.file}`)} controls autoPlay />
               ) : (
-                <video src={fileUrl(id, `media/${t.file}`)} controls autoPlay playsInline />
+                <video src={fileUrl(`media/${t.file}`)} controls autoPlay playsInline />
               ))}
           </li>
         ))}
-        {takes.length === 0 && <li className="muted small">Nothing yet.</li>}
+        {takes.length === 0 && <li className="media-empty">No clips yet. Record your screen or camera, or upload a video.</li>}
       </ul>
-      {recording && <Recorder id={id} panels={panels} onClose={() => setRecording(false)} />}
+      </div>
+      {recording && <Recorder panels={panels} onClose={() => setRecording(false)} />}
     </section>
   );
 };

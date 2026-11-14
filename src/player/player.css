@@ -1,0 +1,125 @@
+:root {
+  --accent: #edeae4;
+  --warn: #e9b949;
+  color-scheme: dark;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #000;
+  color: #edeae4;
+  font: 14px/1.5 Archivo, system-ui, sans-serif;
+  overflow: hidden;
+}
+.player-root {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.player-box {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+}
+.player-empty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #9c9890;
+}
+.player-errors {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(31, 33, 36, 0.94);
+  border-left: 3px solid #e5533d;
+  font: 12px/1.5 ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+
+/* Thumbnail resizing */
+.pip-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pip-box {
+  position: absolute;
+  outline: 2px dashed rgba(255, 255, 255, 0.55);
+  outline-offset: 3px;
+}
+.pip-box.dragging {
+  outline-color: var(--accent);
+}
+.pip-handle {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  touch-action: none;
+}
+.pip-size {
+  position: absolute;
+  top: -30px;
+  right: 0;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  font: 11px 'JetBrains Mono', ui-monospace, monospace;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.pip-box.dragging .pip-size,
+.pip-handle:hover + .pip-size {
+  opacity: 1;
+}
+
+/* Script over the player */
+.lyrics {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 16px 4% 18px;
+  text-align: center;
+  background: linear-gradient(rgba(0, 0, 0, 0.75), transparent);
+  pointer-events: none;
+}
+.karaoke {
+  position: relative;
+  display: inline-block;
+  padding-top: 26px;
+  font-size: clamp(16px, 2.4vw, 26px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.karaoke span {
+  color: rgba(255, 255, 255, 0.55);
+}
+.karaoke span.said {
+  color: #fff;
+}
+.karaoke span.now {
+  color: var(--warn);
+}
+.karaoke .ball {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  left: -6px;
+  top: -18px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 18px rgba(233, 185, 73, 0.7);
+}

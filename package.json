@@ -1,10 +1,11 @@
 {
   "name": "storyboard-studio",
   "version": "1.0.0",
-  "description": "",
+  "description": "Storyboard Studio: plan and build videos with an agent. web/ is the app, server/ the studio runtime that runs in each session's Modal sandbox, agent/ the director agent.",
   "scripts": {
-    "dev": "tsx server/index.ts",
-    "typecheck": "tsc --noEmit",
+    "web": "vite --config web/vite.config.ts",
+    "runtime": "tsx server/index.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "still": "tsx scripts/still.ts",
     "render": "tsx scripts/render.ts"
   },
@@ -16,7 +17,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.323",
     "@huggingface/transformers": "^4.3.2",
     "@remotion/bundler": "^4.0.543",
     "@remotion/google-fonts": "^4.0.543",
@@ -25,14 +25,18 @@
     "@remotion/player": "^4.0.543",
     "@remotion/renderer": "^4.0.543",
     "@remotion/shapes": "^4.0.543",
+    "@temporalio/agent-harness-client": "0.5.0",
+    "@temporalio/agent-harness-react": "0.5.0",
     "chokidar": "^6.0.0",
     "express": "^5.3.0",
+    "lucide-react": "1.73.0",
     "multer": "^2.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remotion": "^4.0.543"
   },
   "devDependencies": {
+    "@temporalio/agent-harness-codegen": "0.5.0",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.6",

@@ -1,5 +1,5 @@
 import {api} from './api';
-import type {Take} from './runtime/types';
+import type {Take} from '@studio/runtime/types';
 
 // Browser recording shared by the teleprompter and the media recorder.
 
@@ -105,7 +105,7 @@ export interface TakeFields {
   syncGroup?: string;
 }
 
-export function uploadTake(projectId: string, blob: Blob, fields: TakeFields): Promise<Take> {
+export function uploadTake(blob: Blob, fields: TakeFields): Promise<Take> {
   const form = new FormData();
   const ext = blob instanceof File ? blob.name.split('.').pop() : blob.type.includes('mp4') ? 'mp4' : 'webm';
   form.append('file', blob, `take.${ext}`);
@@ -113,7 +113,7 @@ export function uploadTake(projectId: string, blob: Blob, fields: TakeFields): P
     if (v === undefined || v === '') continue;
     form.append(k, Array.isArray(v) ? JSON.stringify(v) : String(v));
   }
-  return api<Take>(`/api/projects/${projectId}/takes`, {body: form});
+  return api<Take>(`/api/project/takes`, {body: form});
 }
 
 export const newSyncGroup = () => `g-${Math.random().toString(16).slice(2, 10)}`;

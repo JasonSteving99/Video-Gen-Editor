@@ -1,12 +1,12 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {captureLabel, newSyncGroup, openCamera, openScreen, record, uploadTake, type Capture, type Recording, type Streams} from '../recording';
-import type {StoryboardPanel} from '../runtime/types';
+import type {StoryboardPanel} from '@studio/runtime/types';
 
 /**
  * Free recording without the teleprompter: camera, voice, screen, or screen and camera at once.
  * Screen + camera saves two takes that share a clock, so the director can cut between them in sync.
  */
-export const Recorder: React.FC<{id: string; panels: StoryboardPanel[]; onClose: () => void}> = ({id, panels, onClose}) => {
+export const Recorder: React.FC<{panels: StoryboardPanel[]; onClose: () => void}> = ({panels, onClose}) => {
   const [capture, setCapture] = useState<Capture>('screen+camera');
   const [panelId, setPanelId] = useState('');
   const [note, setNote] = useState('');
@@ -100,8 +100,8 @@ export const Recorder: React.FC<{id: string; panels: StoryboardPanel[]; onClose:
       const syncGroup = result.camera && result.screen ? newSyncGroup() : undefined;
       const common = {panelId, note, syncGroup, source: 'recording' as const};
       await Promise.all([
-        result.screen && uploadTake(id, result.screen, {...common, kind: 'screen', label: `${base} (screen)`}),
-        result.camera && uploadTake(id, result.camera, {...common, kind: capture === 'voice' ? 'voice' : 'camera', label: `${base} (${capture === 'voice' ? 'voice' : 'camera'})`}),
+        result.screen && uploadTake(result.screen, {...common, kind: 'screen', label: `${base} (screen)`}),
+        result.camera && uploadTake(result.camera, {...common, kind: capture === 'voice' ? 'voice' : 'camera', label: `${base} (${capture === 'voice' ? 'voice' : 'camera'})`}),
       ]);
       onClose();
     } catch (e) {

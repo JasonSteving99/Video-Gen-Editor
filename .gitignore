@@ -5,3 +5,7 @@ projects/
 *.log
 .amp/portals/*
 temporal.toml
+
+# Python (agent/)
+.venv/
+__pycache__/

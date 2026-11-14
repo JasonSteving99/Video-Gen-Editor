@@ -1,0 +1,256 @@
+{
+  "agent": "StoryboardDirector",
+  "source": "studio_agent.workflow:StoryboardDirectorWorkflow",
+  "init_data": {
+    "data": {
+      "$ref": "#/$defs/StudioStart"
+    },
+    "required": false
+  },
+  "handlers": {
+    "chat": {
+      "description": "Talk to the director. Sent while it is working, your message steers what it is doing.",
+      "mid_turn": "accept",
+      "input": {
+        "$ref": "#/$defs/TextMessage"
+      },
+      "output": {
+        "$ref": "#/$defs/TextReply"
+      }
+    },
+    "set_model": {
+      "description": "Switch models. Sent while the director is working, it takes effect when the turn ends.",
+      "mid_turn": "enqueue",
+      "input": {
+        "$ref": "#/$defs/ModelChange"
+      },
+      "output": {
+        "$ref": "#/$defs/TextReply"
+      }
+    },
+    "set_phase": {
+      "description": "Approve the storyboard (phase \"script\"), approve the script (phase \"video\"), or go back.",
+      "mid_turn": "enqueue",
+      "input": {
+        "$ref": "#/$defs/PhaseChange"
+      },
+      "output": {
+        "$ref": "#/$defs/TextReply"
+      }
+    },
+    "wake": {
+      "description": "Make sure the sandbox is running, e.g. when the user opens a project that has idled out.",
+      "mid_turn": "accept",
+      "input": {
+        "$ref": "#/$defs/Wake"
+      },
+      "output": {
+        "$ref": "#/$defs/Awake"
+      }
+    }
+  },
+  "states": {
+    "studio": {
+      "$ref": "#/$defs/StudioState"
+    }
+  },
+  "$defs": {
+    "Awake": {
+      "description": "The running sandbox's public URL.",
+      "properties": {
+        "preview_url": {
+          "title": "Preview Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "preview_url"
+      ],
+      "title": "Awake",
+      "type": "object"
+    },
+    "ModelChange": {
+      "description": "Switch the model the director runs on, from the next turn on.",
+      "properties": {
+        "model": {
+          "enum": [
+            "openai:gpt-6.1-sol",
+            "openai:gpt-6-astra",
+            "openai:gpt-6.1-terra",
+            "anthropic:claude-opus-5-5",
+            "anthropic:claude-sonnet-5-5",
+            "scripted"
+          ],
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "title": "ModelChange",
+      "type": "object"
+    },
+    "PhaseChange": {
+      "description": "Move the project to a phase: \"script\" approves the storyboard, \"video\" approves the script.",
+      "properties": {
+        "phase": {
+          "enum": [
+            "storyboard",
+            "script",
+            "video"
+          ],
+          "title": "Phase",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase"
+      ],
+      "title": "PhaseChange",
+      "type": "object"
+    },
+    "StudioStart": {
+      "description": "Optional settings for a new session.",
+      "properties": {
+        "title": {
+          "default": "Untitled video",
+          "description": "What the video is called.",
+          "title": "Title",
+          "type": "string"
+        },
+        "model": {
+          "default": "openai:gpt-6.1-sol",
+          "description": "The model the director runs on. Change it later with set_model.",
+          "enum": [
+            "openai:gpt-6.1-sol",
+            "openai:gpt-6-astra",
+            "openai:gpt-6.1-terra",
+            "anthropic:claude-opus-5-5",
+            "anthropic:claude-sonnet-5-5",
+            "scripted"
+          ],
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "title": "StudioStart",
+      "type": "object"
+    },
+    "StudioState": {
+      "additionalProperties": false,
+      "description": "Observable session state; the UI receives every change as a JSON Patch.",
+      "properties": {
+        "title": {
+          "default": "Untitled video",
+          "title": "Title",
+          "type": "string"
+        },
+        "phase": {
+          "default": "storyboard",
+          "enum": [
+            "storyboard",
+            "script",
+            "video"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "model": {
+          "default": "openai:gpt-6.1-sol",
+          "enum": [
+            "openai:gpt-6.1-sol",
+            "openai:gpt-6-astra",
+            "openai:gpt-6.1-terra",
+            "anthropic:claude-opus-5-5",
+            "anthropic:claude-sonnet-5-5",
+            "scripted"
+          ],
+          "title": "Model",
+          "type": "string"
+        },
+        "preview_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Public URL serving the session's files.",
+          "title": "Preview Url"
+        },
+        "sandbox_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sandbox Id"
+        },
+        "session_dir": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Dir"
+        }
+      },
+      "required": [
+        "title",
+        "phase",
+        "model",
+        "preview_url",
+        "sandbox_id",
+        "session_dir"
+      ],
+      "title": "StudioState",
+      "type": "object"
+    },
+    "TextMessage": {
+      "description": "Free-form natural-language text from the user (the input to a plain chat handler).",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TextMessage",
+      "type": "object"
+    },
+    "TextReply": {
+      "description": "A free-form natural-language reply (the output of a plain chat handler).",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TextReply",
+      "type": "object"
+    },
+    "Wake": {
+      "description": "Start the session's sandbox if it has idled out.",
+      "properties": {},
+      "title": "Wake",
+      "type": "object"
+    }
+  }
+}

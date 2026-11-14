@@ -1,15 +1,23 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {api, fileUrl} from '../api';
-import {timeScript} from '../runtime/script';
+import {timeScript} from '@studio/runtime/script';
 import {CommentList} from './CommentList';
 import {COUNTDOWN_SEC, Teleprompter, scriptRange} from './Teleprompter';
 import {newSyncGroup, openCamera, openScreen, record, uploadTake, type Recording} from '../recording';
-import {MediaLibrary} from './MediaLibrary';
-import type {ProjectState, Take} from '../runtime/types';
+import {Circle, MessageCircle, Play} from 'lucide-react';
+import type {DirectorAt} from '../director';
+import type {Phase, ProjectState, Take} from '@studio/runtime/types';
+import {useFlash, type Focus} from '../focus';
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
-export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, state}) => {
+export const ScriptView: React.FC<{state: ProjectState; phase: Phase; busy: boolean; focus?: Focus | null; director?: DirectorAt | null}> = ({
+  state,
+  phase,
+  busy,
+  focus,
+  director,
+}) => {
   const script = state.script;
   const timing = useMemo(() => (script?.lines.length ? timeScript(script) : null), [script]);
   const [session, setSession] = useState<Session | null>(null);
@@ -17,15 +25,17 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
   const [withScreen, setWithScreen] = useState(false);
   const [commenting, setCommenting] = useState<string | null>(null);
   const panels = state.storyboard?.panels ?? [];
+  useFlash('line-id', focus?.view === 'script' ? focus.lineId : null, focus?.nonce);
 
   if (!script || !timing) {
     return (
-      <div className="empty">
-        <h2>No script yet</h2>
-        <p className="muted">
-          {state.meta.phase === 'storyboard'
+      <div className="board-empty">
+        <div className="ghost-page" aria-hidden />
+        <h1>{director?.area === 'script' ? 'The director is writing your script' : 'No script yet'}</h1>
+        <p>
+          {phase === 'storyboard'
             ? 'Approve the storyboard first. The director then writes the full script, timed line by line, for you to read on the teleprompter.'
-            : state.running
+            : busy
               ? 'The director is writing the script.'
               : 'Ask the director to write the script.'}
         </p>
@@ -47,29 +57,15 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
 
   return (
     <div className="script-view">
-      <div className="board-head">
-        <div>
-          <h1>Script</h1>
-          <p className="logline">Read top to bottom on the teleprompter. The ball keeps you in time with the animations.</p>
-        </div>
-        <div className="board-stats">
-          <div>
-            <b>{timing.lines.length}</b> lines
-          </div>
-          <div>
-            <b>{fmt(timing.duration)}</b> total
-          </div>
-        </div>
-      </div>
-      <section className="card record-card">
-        <div className="card-head">
-          <h3>Record</h3>
-          <span className="muted small">
-            {coverage.size}/{scripted.length} panels recorded
+      <section className="record-dock" aria-label="Record">
+        <div className="record-dock-head">
+          <h2>Record</h2>
+          <span className="record-progress">
+            {coverage.size} of {scripted.length} frames recorded
           </span>
         </div>
         <p className="hint">
-          One take of the whole script looks most natural. Speak at your own pace: after recording, the video re-times itself to when you actually said each word. If you stumble, re-record just the panels that need it; the video uses the newest take for each panel.
+          One take of the whole script looks most natural. Speak at your own pace: the video re-times itself to when you actually said each word. If you stumble, re-record only the frames that need it.
         </p>
         <div className="coverage">
           {scripted.map((p) => {
@@ -77,7 +73,7 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
             const take = coverage.get(p.id);
             return (
               <button key={p.id} className={`cover-chip ${selected.includes(p.id) ? 'on' : ''} ${take ? 'done' : ''}`} onClick={() => toggle(p.id)} title={take ? `Recorded in “${take.label}”` : 'Not recorded yet'}>
-                <span className="dot" /> {i + 1}. {p.title}
+                <span className="cover-dot" /> {i + 1}. {p.title}
               </button>
             );
           })}
@@ -93,13 +89,21 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
           </label>
           <div className="spacer" />
           <button disabled={!selected.length} onClick={() => begin('rehearse')}>
-            ▶ Rehearse
+            <Play size={14} /> Rehearse
           </button>
           <button className="record" disabled={!selected.length} onClick={() => begin('record')}>
-            ● {all ? 'Record whole script' : `Record ${selected.length} panel${selected.length > 1 ? 's' : ''}`}
+            <Circle size={14} fill="currentColor" /> {all ? 'Record the whole script' : `Record ${selected.length} frame${selected.length > 1 ? 's' : ''}`}
           </button>
         </div>
       </section>
+      <article className={`script-page ${director?.area === 'script' ? 'director-here' : ''}`}>
+        {director?.area === 'script' && <span className="presence-tag">Director: {director.doing.toLowerCase()}</span>}
+        <header className="page-head">
+          <h1>{state.storyboard?.title ?? 'Script'}</h1>
+          <p>
+            {timing.lines.length} lines, {fmt(timing.duration)} read aloud. Read it top to bottom on the teleprompter; the ball keeps you in time with the animations.
+          </p>
+        </header>
       <div className="script-lines">
         {timing.lines.map((line, i) => {
           const panelIndex = panels.findIndex((p) => p.id === line.panelId);
@@ -111,45 +115,44 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
             <React.Fragment key={line.id}>
               {newPanel && panel && (
                 <div className="script-panel">
-                  {panel.image && <img src={fileUrl(id, panel.image)} alt="" />}
-                  <div>
-                    <div className="label">Panel {panelIndex + 1}</div>
+                  {panel.image && <img src={fileUrl(panel.image)} alt="" />}
+                  <div className="script-panel-title">
+                    <span className="frame-no">{panelIndex + 1}</span>
                     <b>{panel.title}</b>
                   </div>
                   <div className="spacer" />
                   <TakeStatus take={coverage.get(panel.id)} />
                   <button className="ghost small" onClick={() => begin('record', [panel.id])}>
-                    ● {coverage.has(panel.id) ? 'Re-record' : 'Record'} this panel
+                    <Circle size={12} /> {coverage.has(panel.id) ? 'Re-record' : 'Record'} this frame
                   </button>
                 </div>
               )}
-              <div className={`script-line ${line.kind === 'transition' ? 'transition' : ''}`}>
+              <div className={`script-line ${line.kind === 'transition' ? 'transition' : ''}`} data-line-id={line.id}>
                 <span className="mono time">{fmt(line.start)}</span>
                 <div className="script-line-body">
-                  {line.kind === 'transition' && <span className="layout-chip split">transition</span>}
                   <div className="script-text">{line.text}</div>
-                  {line.cue && <div className="motion">↳ {line.cue}</div>}
+                  {line.cue && <div className="cue">{line.cue}</div>}
                   {commenting === line.id && (
                     <CommentList
-                      id={id}
+                     
                       comments={comments}
                       fps={30}
                       autoFocus
                       newTarget={{kind: 'line', lineId: line.id}}
-                      onAdd={(text) => api(`/api/projects/${id}/comments`, {body: {target: {kind: 'line', lineId: line.id}, text}})}
+                      onAdd={(text) => api(`/api/project/comments`, {body: {target: {kind: 'line', lineId: line.id}, text}})}
                     />
                   )}
                 </div>
-                <button className="ghost small" onClick={() => setCommenting(commenting === line.id ? null : line.id)}>
-                  💬 {comments.length ? `${open} open` : ''}
+                <button className={`line-note ${open ? 'has' : ''}`} onClick={() => setCommenting(commenting === line.id ? null : line.id)} aria-label="Notes on this line">
+                  <MessageCircle size={14} /> {open || ''}
                 </button>
               </div>
             </React.Fragment>
           );
         })}
       </div>
-      <MediaLibrary id={id} state={state} />
-      {session && <PrompterSession id={id} state={state} session={session} onClose={() => setSession(null)} />}
+      </article>
+      {session && <PrompterSession state={state} session={session} onClose={() => setSession(null)} />}
     </div>
   );
 };
@@ -160,11 +163,11 @@ const TakeStatus: React.FC<{take?: Take}> = ({take}) => {
   const a = take.alignment;
   const [text, title] =
     a?.status === 'done'
-      ? ['✓ recorded · timed to your take', `The video follows when you actually said each word (${Math.round((a.matched ?? 0) * 100)}% of words heard).`]
+      ? ['✓ Recorded and timed to your take', `The video follows when you actually said each word (${Math.round((a.matched ?? 0) * 100)}% of words heard).`]
       : a?.status === 'running'
-        ? ['✓ recorded · aligning…', 'Listening to the take to match the video to your pace.']
+        ? ['✓ Recorded, aligning…', 'Listening to the take to match the video to your pace.']
         : a?.status === 'failed'
-          ? ['✓ recorded · planned timing', a.error ?? 'Could not align this take.']
+          ? ['✓ Recorded, on planned timing', a.error ?? 'Could not align this take.']
           : ['✓ recorded', ''];
   return (
     <span className="small ok" title={title}>
@@ -180,7 +183,7 @@ type Session = {mode: 'rehearse' | 'record'; panelIds: string[]; withScreen: boo
  * server trims the countdown off, so the take's time 0 is script time range.from and it lines up with the
  * script wherever it is used. A screen recorded alongside shares the take's clock.
  */
-const PrompterSession: React.FC<{id: string; state: ProjectState; session: Session; onClose: () => void}> = ({id, state, session, onClose}) => {
+const PrompterSession: React.FC<{state: ProjectState; session: Session; onClose: () => void}> = ({state, session, onClose}) => {
   const timing = useMemo(() => timeScript(state.script!), [state.script]);
   const panels = state.storyboard?.panels ?? [];
   const range = useMemo(() => scriptRange(timing, session.panelIds)!, [timing, session.panelIds]);
@@ -267,8 +270,8 @@ const PrompterSession: React.FC<{id: string; state: ProjectState; session: Sessi
       const common = {scriptStartSec: range.from, scriptEndSec: range.until, panelIds: session.panelIds, source: 'recording' as const};
       const syncGroup = result.screen ? newSyncGroup() : undefined;
       await Promise.all([
-        uploadTake(id, result.camera, {...common, kind: 'camera', trimStartSec: result.trim, label, syncGroup}),
-        result.screen && uploadTake(id, result.screen, {...common, kind: 'screen', trimStartSec: result.screenTrim, label: `${label} (screen)`, syncGroup}),
+        uploadTake(result.camera, {...common, kind: 'camera', trimStartSec: result.trim, label, syncGroup}),
+        result.screen && uploadTake(result.screen, {...common, kind: 'screen', trimStartSec: result.screenTrim, label: `${label} (screen)`, syncGroup}),
       ]);
       onClose();
     } catch (e) {
@@ -283,7 +286,6 @@ const PrompterSession: React.FC<{id: string; state: ProjectState; session: Sessi
   if (zero !== null) {
     return (
       <Teleprompter
-        projectId={id}
         timing={timing}
         panels={panels}
         range={range}
@@ -301,7 +303,7 @@ const PrompterSession: React.FC<{id: string; state: ProjectState; session: Sessi
     <div className="modal-backdrop">
       <div className="modal recorder">
         <div className="modal-head">
-          <h2>Record · {label}</h2>
+          <h2>Record {label}</h2>
           <button className="ghost" onClick={onClose}>
             ✕
           </button>
