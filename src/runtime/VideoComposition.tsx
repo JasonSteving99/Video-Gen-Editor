@@ -23,34 +23,37 @@ export const VideoComposition: React.FC<CompositionProps> = ({timeline: given, s
   const placed = placeSegments(timeline);
   const takeById = new Map(takes.map((t) => [t.id, t]));
   const anchors = clockAnchors(placed, takeById, timeline.fps, timing?.spans);
+  const renderSlot = (segment: PlacedSegment) => {
+    const screenTake = segment.screen ? takeById.get(segment.screen) : undefined;
+    const screen = screenTake ? segmentRun(segment, screenTake, segment.screenStartFrame, anchors, timeline.fps) : null;
+    const speaker = segment.take ? takeById.get(segment.take) : undefined;
+    return (
+      <Sequence key={segment.id} from={segment.from} durationInFrames={segment.durationInFrames} name={segment.scene ?? segment.screen} premountFor={30}>
+        <SceneSlot
+          segment={segment}
+          Scene={segment.scene ? scenes[segment.scene] : undefined}
+          timeline={timeline}
+          timing={timing}
+          screen={
+            segment.screen
+              ? {
+                  src: screenTake ? mediaUrl(screenTake.file) : null,
+                  run: screen,
+                  volume: segment.screenVolume ?? (speaker ? 0 : 1),
+                }
+              : undefined
+          }
+        />
+      </Sequence>
+    );
+  };
   return (
     <AbsoluteFill style={{background: timeline.background ?? '#0b0b10', overflow: 'hidden'}}>
-      {placed.map((segment) => {
-        if (segment.layout === 'camera' || (!segment.scene && !segment.screen)) return null;
-        const screenTake = segment.screen ? takeById.get(segment.screen) : undefined;
-        const screen = screenTake ? segmentRun(segment, screenTake, segment.screenStartFrame, anchors, timeline.fps) : null;
-        const speaker = segment.take ? takeById.get(segment.take) : undefined;
-        return (
-          <Sequence key={segment.id} from={segment.from} durationInFrames={segment.durationInFrames} name={segment.scene ?? segment.screen} premountFor={30}>
-            <SceneSlot
-              segment={segment}
-              Scene={segment.scene ? scenes[segment.scene] : undefined}
-              timeline={timeline}
-              timing={timing}
-              screen={
-                segment.screen
-                  ? {
-                      src: screenTake ? mediaUrl(screenTake.file) : null,
-                      run: screen,
-                      volume: segment.screenVolume ?? (speaker ? 0 : 1),
-                    }
-                  : undefined
-              }
-            />
-          </Sequence>
-        );
-      })}
+      {/* Scenes and screens under the camera. */}
+      {placed.filter((s) => s.layout !== 'camera' && (s.scene || s.screen)).map(renderSlot)}
       <CameraLayer placed={placed} timeline={timeline} takeById={takeById} mediaUrl={mediaUrl} timing={timing} />
+      {/* Overlays on full-frame camera segments draw above the camera, so their backgrounds must be transparent. */}
+      {placed.filter((s) => s.layout === 'camera' && s.scene).map(renderSlot)}
       {takeRuns(placed, takeById, timeline.fps, 'voice', timing?.spans).map((run) => (
         <Sequence key={`voice-${run.take.id}-${run.from}`} from={run.from} durationInFrames={run.durationInFrames} name={`voice ${run.take.id}`}>
           <Audio src={mediaUrl(run.take.file)} trimBefore={run.trimBefore} />

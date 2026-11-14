@@ -68,7 +68,7 @@ export interface Segment {
   panelId?: string;
   layout: Layout;
   durationInFrames: number;
-  /** File name in scenes/ without extension, such as "Intro". Required unless layout is "camera". */
+  /** File name in scenes/ without extension, such as "Intro". Required unless layout is "camera"; on "camera" it is drawn as a transparent overlay above the speaker. */
   scene?: string;
   /**
    * Speaker take ID from media/takes.json (camera shows video, voice plays audio), or "auto" for the newest
