@@ -18,7 +18,7 @@ export const VideoView: React.FC<{id: string; state: ProjectState; render: Rende
   const [resize, setResize] = useState<{segmentId: string; pipSize: number; saved?: boolean} | null>(null);
   const [resizeError, setResizeError] = useState('');
   useEffect(() => setResize((r) => (r?.saved ? null : r)), [state.timeline]);
-  const timing = useMemo(() => (state.script?.lines.length ? timeScript(state.script) : null), [state.script]);
+  const timing = useMemo(() => (state.script?.lines.length ? timeScript(state.script, takes) : null), [state.script, takes]);
   // The timeline as played: the dragged thumbnail size applied, and segments sized from the script when syncToScript is on.
   const timeline = useMemo(() => {
     const resized =

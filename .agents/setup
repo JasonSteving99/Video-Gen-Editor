@@ -26,5 +26,11 @@ ensure_browser() {
   node --input-type=module -e "import {ensureBrowser} from '@remotion/renderer'; await ensureBrowser();"
 }
 
+# Speech model that aligns teleprompter takes to the script; cached under node_modules.
+ensure_asr_model() {
+  node --input-type=module -e "import {pipeline} from '@huggingface/transformers'; await pipeline('automatic-speech-recognition', 'onnx-community/whisper-base.en_timestamped', {dtype: 'q8'});"
+}
+
 step "npm dependencies" install_deps
 step "Remotion browser" ensure_browser
+step "Speech alignment model" ensure_asr_model

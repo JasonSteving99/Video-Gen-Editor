@@ -102,6 +102,9 @@ function describeTake(t: Take): string {
   const parts = [`${t.id}: ${t.kind}`, t.source === 'upload' ? 'uploaded' : 'recorded', `${t.durationSec}s`];
   if (t.scriptStartSec !== undefined) parts.push(`teleprompter take of panels ${t.panelIds?.join(', ')} (script ${t.scriptStartSec}s to ${t.scriptEndSec}s)`);
   else if (t.panelId) parts.push(`for panel ${t.panelId}`);
+  if (t.alignment?.status === 'done') parts.push(`aligned to the script (${Math.round((t.alignment.matched ?? 0) * 100)}% of words heard)`);
+  if (t.alignment?.status === 'running') parts.push('still being aligned to the script');
+  if (t.alignment?.status === 'failed') parts.push(`could not be aligned (${t.alignment.error}), so it plays on the planned timing`);
   if (t.syncGroup) parts.push(`recorded together with the other takes in sync group ${t.syncGroup}`);
   if (t.label) parts.push(`"${t.label}"`);
   return `- ${parts.join(', ')}${t.note ? `. User's note: ${t.note}` : ''}`;
@@ -151,7 +154,7 @@ After each change, give the total length and ask what to change. The user rehear
 - Show screen recordings and clips with \`screen\` on a segment (layouts animation, pip, split): it fills the visual area, under the segment's scene if it has one, so a scene can overlay callouts, highlights, or zooms on top. Interleave freely, e.g. screen, then an animation, then back to the same screen recording, which resumes where real time puts it. screenVolume defaults to 0 when the speaker is heard, else 1; screenFit is "contain" (default) or "cover".
 - Set "syncToScript": true in timeline.json and give every segment its panelId; the studio then sizes segments from the script so each segment starts on its panel's first line (durationInFrames becomes a fallback).
 - Time animation to speech with the at() prop, never hardcoded frames: \`const pop = at('l7', 'ten')\` is the frame, relative to the scene's start, where that word is spoken. Use it for every cue in script.json.
-- Before the user records, the video plays silently with the same timing.`,
+- Before the user records, the video plays silently on the planned timing. After a take is recorded, the studio transcribes it and the script's timing follows the user's actual delivery: at() returns when they really said the word, segments resize to match, and later lines move with them. That is why every cue must use at(), never fixed frames. A take's \`alignment\` in media/takes.json shows the result; lines whose text you edit after recording fall back to planned timing until re-recorded.`,
 };
 
 function instructions(meta: ProjectMeta): string {

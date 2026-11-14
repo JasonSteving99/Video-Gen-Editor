@@ -1,11 +1,13 @@
 import type {PlacedSegment} from './timeline';
+import type {TakeSpan} from './script';
 import type {Take, Timeline} from './types';
 
 // Media clocks. Recordings are never cut: segments point into them, and each one keeps its own clock.
 //
 // A take's clock maps timeline frames to frames in the file: sourceFrame = timelineFrame - anchor.
 // - Takes recorded on the teleprompter start at a known script time, and the timeline runs on
-//   script time, so they line up with the words without any offsets.
+//   script time, so they line up with the words without any offsets. Once takes are aligned, the
+//   script follows them and each stretch played from a take (a TakeSpan) carries that take's offset.
 // - Any other take is anchored where it is first used, so a later segment that uses it again (after
 //   cutting away to an animation) resumes as if the recording never stopped.
 // - Takes recorded together (screen + camera) share a clock, so they stay in sync.
@@ -24,7 +26,10 @@ function uses(s: PlacedSegment): {id: string; start?: number}[] {
   return out;
 }
 
-export function clockAnchors(placed: PlacedSegment[], takeById: Map<string, Take>, fps: number): Map<string, number> {
+/** The anchor of a take's clock within one segment: sourceFrame = timelineFrame - anchor. */
+export type Anchors = (s: PlacedSegment, take: Take) => number | undefined;
+
+export function clockAnchors(placed: PlacedSegment[], takeById: Map<string, Take>, fps: number, spans: TakeSpan[] = []): Anchors {
   const anchors = new Map<string, number>();
   for (const take of takeById.values()) {
     const start = scriptStart(take);
@@ -36,7 +41,18 @@ export function clockAnchors(placed: PlacedSegment[], takeById: Map<string, Take
       if (take && !anchors.has(clockOf(take))) anchors.set(clockOf(take), s.from - (use.start ?? 0));
     }
   }
-  return anchors;
+  return (s, take) => {
+    // A clock played in several spans (a whole take around a re-recorded panel) uses the span of the
+    // segment's panel, else the latest span already started, so the recording keeps running in between.
+    const own = spans.filter((sp) => {
+      const t = takeById.get(sp.takeId);
+      return t && clockOf(t) === clockOf(take);
+    });
+    if (!own.length) return anchors.get(clockOf(take));
+    const span =
+      own.find((sp) => s.panelId && sp.panelIds.includes(s.panelId)) ?? own.filter((sp) => Math.round(sp.from * fps) <= s.from).pop() ?? own[0];
+    return Math.round(span.offsetSec * fps);
+  };
 }
 
 export interface SourceRun {
@@ -53,12 +69,12 @@ export function segmentRun(
   s: PlacedSegment,
   take: Take,
   explicitStart: number | undefined,
-  anchors: Map<string, number>,
+  anchors: Anchors,
   fps: number,
 ): SourceRun | null {
   let from = s.from;
   let duration = s.durationInFrames;
-  let start = explicitStart ?? s.from - (anchors.get(clockOf(take)) ?? s.from);
+  let start = explicitStart ?? s.from - (anchors(s, take) ?? s.from);
   if (start < 0) {
     from -= start;
     duration += start;
@@ -69,8 +85,8 @@ export function segmentRun(
 }
 
 /** Runs for one kind of speaker take. Consecutive segments on the same stretch of a take share one player. */
-export function takeRuns(placed: PlacedSegment[], takeById: Map<string, Take>, fps: number, kind: Take['kind']): SourceRun[] {
-  const anchors = clockAnchors(placed, takeById, fps);
+export function takeRuns(placed: PlacedSegment[], takeById: Map<string, Take>, fps: number, kind: Take['kind'], spans?: TakeSpan[]): SourceRun[] {
+  const anchors = clockAnchors(placed, takeById, fps, spans);
   const runs: SourceRun[] = [];
   for (const s of placed) {
     const take = s.take ? takeById.get(s.take) : undefined;
@@ -94,18 +110,22 @@ export function takeRuns(placed: PlacedSegment[], takeById: Map<string, Take>, f
  * covers several panels in a row plays straight through them without a cut.
  */
 export function resolveSpeakerTakes(timeline: Timeline, takes: Take[]): Timeline {
-  const prompterTakes = takes
-    .filter((t) => (t.kind === 'camera' || t.kind === 'voice') && scriptStart(t) !== undefined)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  if (!prompterTakes.length) return timeline;
-  const covers = (t: Take, panelId: string) => (t.panelIds ? t.panelIds.includes(panelId) : !!t.fullTake);
+  if (!takes.some((t) => (t.kind === 'camera' || t.kind === 'voice') && scriptStart(t) !== undefined)) return timeline;
+  const takeFor = speakerTakes(takes);
   let changed = false;
   const segments = timeline.segments.map((s) => {
     const wantsAuto = s.take === 'auto' || (s.take === undefined && timeline.syncToScript);
     if (!wantsAuto || !s.panelId) return s;
-    const take = prompterTakes.find((t) => covers(t, s.panelId!));
     changed = true;
-    return {...s, take: take?.id};
+    return {...s, take: takeFor(s.panelId)?.id};
   });
   return changed ? {...timeline, segments} : timeline;
+}
+
+/** Finds the newest teleprompter speaker take (camera or voice) that covers a panel. */
+export function speakerTakes(takes: Take[]): (panelId: string) => Take | undefined {
+  const prompterTakes = takes
+    .filter((t) => (t.kind === 'camera' || t.kind === 'voice') && scriptStart(t) !== undefined)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return (panelId) => prompterTakes.find((t) => (t.panelIds ? t.panelIds.includes(panelId) : !!t.fullTake));
 }

@@ -69,7 +69,7 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
           </span>
         </div>
         <p className="hint">
-          One take of the whole script looks most natural. If you stumble, re-record just the panels that need it; the video uses the newest take for each panel.
+          One take of the whole script looks most natural. Speak at your own pace: after recording, the video re-times itself to when you actually said each word. If you stumble, re-record just the panels that need it; the video uses the newest take for each panel.
         </p>
         <div className="coverage">
           {scripted.map((p) => {
@@ -117,7 +117,7 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
                     <b>{panel.title}</b>
                   </div>
                   <div className="spacer" />
-                  <span className={`small ${coverage.has(panel.id) ? 'ok' : 'muted'}`}>{coverage.has(panel.id) ? '✓ recorded' : 'not recorded'}</span>
+                  <TakeStatus take={coverage.get(panel.id)} />
                   <button className="ghost small" onClick={() => begin('record', [panel.id])}>
                     ● {coverage.has(panel.id) ? 'Re-record' : 'Record'} this panel
                   </button>
@@ -151,6 +151,25 @@ export const ScriptView: React.FC<{id: string; state: ProjectState}> = ({id, sta
       <MediaLibrary id={id} state={state} />
       {session && <PrompterSession id={id} state={state} session={session} onClose={() => setSession(null)} />}
     </div>
+  );
+};
+
+/** Whether a panel is recorded and whether the video's timing follows that take yet. */
+const TakeStatus: React.FC<{take?: Take}> = ({take}) => {
+  if (!take) return <span className="small muted">not recorded</span>;
+  const a = take.alignment;
+  const [text, title] =
+    a?.status === 'done'
+      ? ['✓ recorded · timed to your take', `The video follows when you actually said each word (${Math.round((a.matched ?? 0) * 100)}% of words heard).`]
+      : a?.status === 'running'
+        ? ['✓ recorded · aligning…', 'Listening to the take to match the video to your pace.']
+        : a?.status === 'failed'
+          ? ['✓ recorded · planned timing', a.error ?? 'Could not align this take.']
+          : ['✓ recorded', ''];
+  return (
+    <span className="small ok" title={title}>
+      {text}
+    </span>
   );
 };
 

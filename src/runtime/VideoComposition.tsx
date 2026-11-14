@@ -22,7 +22,7 @@ export const VideoComposition: React.FC<CompositionProps> = ({timeline: given, s
   const timeline = resolveSpeakerTakes(given, takes);
   const placed = placeSegments(timeline);
   const takeById = new Map(takes.map((t) => [t.id, t]));
-  const anchors = clockAnchors(placed, takeById, timeline.fps);
+  const anchors = clockAnchors(placed, takeById, timeline.fps, timing?.spans);
   return (
     <AbsoluteFill style={{background: timeline.background ?? '#0b0b10', overflow: 'hidden'}}>
       {placed.map((segment) => {
@@ -50,8 +50,8 @@ export const VideoComposition: React.FC<CompositionProps> = ({timeline: given, s
           </Sequence>
         );
       })}
-      <CameraLayer placed={placed} timeline={timeline} takeById={takeById} mediaUrl={mediaUrl} />
-      {takeRuns(placed, takeById, timeline.fps, 'voice').map((run) => (
+      <CameraLayer placed={placed} timeline={timeline} takeById={takeById} mediaUrl={mediaUrl} timing={timing} />
+      {takeRuns(placed, takeById, timeline.fps, 'voice', timing?.spans).map((run) => (
         <Sequence key={`voice-${run.take.id}-${run.from}`} from={run.from} durationInFrames={run.durationInFrames} name={`voice ${run.take.id}`}>
           <Audio src={mediaUrl(run.take.file)} trimBefore={run.trimBefore} />
         </Sequence>
@@ -133,9 +133,10 @@ const CameraLayer: React.FC<{
   timeline: Timeline;
   takeById: Map<string, Take>;
   mediaUrl: (file: string) => string;
-}> = ({placed, timeline, takeById, mediaUrl}) => {
+  timing?: ScriptTiming | null;
+}> = ({placed, timeline, takeById, mediaUrl, timing}) => {
   const frame = useCurrentFrame();
-  const runs = takeRuns(placed, takeById, timeline.fps, 'camera');
+  const runs = takeRuns(placed, takeById, timeline.fps, 'camera', timing?.spans);
   if (runs.length === 0) return null;
 
   const {width, height} = timeline.width ? timeline : {width: 1920, height: 1080};

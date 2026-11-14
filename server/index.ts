@@ -8,6 +8,7 @@ import express from 'express';
 import multer from 'multer';
 import {createServer as createVite} from 'vite';
 import {EFFORT, MODEL, resumeInterruptedTurns, runAgent, stopAgent} from './agent';
+import {alignTake, resumeAlignments} from './align';
 import {
   PROJECTS,
   ROOT,
@@ -186,7 +187,11 @@ app.post(
       ...(body.syncGroup && {syncGroup: body.syncGroup}),
       createdAt: new Date().toISOString(),
     };
+    // Teleprompter speaker takes are transcribed in the background so the script's timing follows them.
+    const prompter = kind !== 'screen' && take.scriptStartSec !== undefined;
+    if (prompter) take.alignment = {status: 'running'};
     await addTake(id, take);
+    if (prompter) alignTake(id, take.id);
     res.json(take);
   }),
 );
@@ -277,4 +282,5 @@ const port = Number(process.env.PORT || 5173);
 server.listen(port, () => {
   console.log(`Storyboard Studio on http://localhost:${port} (agent: ${MODEL}, effort ${EFFORT})`);
   void resumeInterruptedTurns();
+  void resumeAlignments();
 });

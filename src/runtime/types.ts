@@ -131,7 +131,18 @@ export interface Take {
   syncGroup?: string;
   /** Older full-script takes; same as scriptStartSec 0. */
   fullTake?: boolean;
+  /** Teleprompter takes: when each script word was actually said, found by transcribing the take. */
+  alignment?: TakeAlignment;
   createdAt: string;
+}
+
+export interface TakeAlignment {
+  status: 'running' | 'done' | 'failed';
+  error?: string;
+  /** Share of the script's words that were heard in the take, 0 to 1. */
+  matched?: number;
+  /** The lines the take covers. Times are seconds in the take; text is the line as it was aligned. */
+  lines?: {id: string; text: string; words: {start: number; end: number}[]}[];
 }
 
 export type CommentTarget =

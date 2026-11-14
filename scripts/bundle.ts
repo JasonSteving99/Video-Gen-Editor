@@ -5,7 +5,7 @@ import {bundle} from '@remotion/bundler';
 import {ensureBrowser, openBrowser, selectComposition} from '@remotion/renderer';
 import {placeSegments, syncToScript} from '../src/runtime/timeline';
 import {timeScript} from '../src/runtime/script';
-import type {Script, Timeline} from '../src/runtime/types';
+import type {Script, Take, Timeline} from '../src/runtime/types';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -17,7 +17,7 @@ export async function prepare(projectArg: string) {
   const timeline = JSON.parse(timelineText) as Timeline;
   const takes = await fs.readFile(path.join(dir, 'media', 'takes.json'), 'utf8').catch(() => '[]');
   const scriptText = (await fs.readFile(path.join(dir, 'script.json'), 'utf8').catch(() => 'null')).trim();
-  const timing = JSON.parse(scriptText) ? timeScript(JSON.parse(scriptText) as Script) : null;
+  const timing = JSON.parse(scriptText) ? timeScript(JSON.parse(scriptText) as Script, JSON.parse(takes) as Take[]) : null;
   const scenes = (await fs.readdir(path.join(dir, 'scenes')).catch(() => [] as string[])).filter((f) => /\.(tsx|jsx)$/.test(f));
 
   const runtime = (file: string) => JSON.stringify(path.join(ROOT, 'src', 'runtime', file));
@@ -29,9 +29,9 @@ import {timeScript} from ${runtime('script')};
 ${scenes.map((f, i) => `import S${i} from ${JSON.stringify(`../scenes/${f.replace(/\.\w+$/, '')}`)};`).join('\n')}
 
 const script = ${scriptText};
-const timing = script ? timeScript(script) : null;
-const timeline = syncToScript(${timelineText.trim()}, timing);
 const takes = ${takes.trim()};
+const timing = script ? timeScript(script, takes) : null;
+const timeline = syncToScript(${timelineText.trim()}, timing);
 const scenes = {${scenes.map((f, i) => `${JSON.stringify(f.replace(/\.\w+$/, ''))}: S${i}`).join(', ')}};
 const Main = () => <VideoComposition timeline={timeline} takes={takes} scenes={scenes} mediaUrl={(f) => staticFile(f)} timing={timing} />;
 
