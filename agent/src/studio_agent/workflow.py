@@ -4,6 +4,8 @@ It plans and builds a video project with Coder's file and shell tools, working i
 on the session's directory of the shared volume. One harness session is one project.
 
 Messages:
+  * ``btw``: ask what the director is up to. Joins a running turn without steering it, and answers
+    with a second run of the same agent on the director's history so far, tools off (see btw.py).
   * ``chat``: talk to the director. Sent while it is working, the message steers the open turn
     instead: the harness appends it to the next tool result the model sees.
   * ``set_phase``: approve the storyboard or script (or go back), as the old app's buttons did.
@@ -56,6 +58,7 @@ with workflow.unsafe.imports_passed_through():
     from temporal_agent_harness.harness.state import HarnessState
 
     from .bridge import HarnessToolBridge
+    from .btw import BTW_SETTINGS, LiveHistory, side_question_history
     from .config import AGENT_NAME, WORKFLOW_TYPE
     from .instructions import Phase, instructions
     from .models import DEFAULT_MODEL, ModelChoice, check_model
@@ -78,6 +81,8 @@ class StudioDeps(HarnessDeps):
     session_dir: str
     phase: Phase = "storyboard"
     repo: RepoInfo | None = None
+    side_question: bool = False
+    """A `btw` run: answers from the history, can't use tools, isn't mirrored as the director's work."""
 
 
 def _instructions(ctx: RunContext[StudioDeps]) -> str:
@@ -101,6 +106,7 @@ _AGENT = Agent(
         # Delegation and repo instruction files aren't useful here; the file and shell tools are.
         Coder(repo_context=False, sub_agents=False),
         HarnessToolBridge(skip=frozenset(tool.__name__ for tool in UI_TOOLS)),
+        LiveHistory(),
         TemporalAgentHarnessDurability(models={"scripted": harness_model(scripted_model())}),
     ],
 )
@@ -176,6 +182,8 @@ class StoryboardDirectorWorkflow:
             approval_policy_default=ToolApprovalPolicy.dangerously_skip_all(),
         )
         self._history: list[ModelMessage] = []
+        # The running turn's messages so far (LiveHistory reports them), for `btw`.
+        self._live: list[ModelMessage] | None = None
         self._start = data or StudioStart()
         # Whether a model run is in progress: only then does a mid-turn chat steer it. (A turn can
         # also be open for a quick `wake`, which a chat should not be swallowed by.)
@@ -237,6 +245,28 @@ class StoryboardDirectorWorkflow:
             return TextReply(text="")
         return TextReply(text=await self._turn(message.text))
 
+    @agent.accepts(mid_turn=MidTurn.ACCEPT)
+    async def btw(self, message: TextMessage) -> TextReply:
+        """Ask what the director is up to. Answered on the side, from its work so far: it never steers it."""
+        running = self._model_running and self._live is not None
+        history = side_question_history(self._live if running and self._live is not None else self._history, message.text)
+        # Same agent, model, instructions (deps), and declared tools as the director's own requests,
+        # so the provider's prompt cache covers the history; BTW_SETTINGS turns the tools off.
+        info = await self._ensure_sandbox()
+        result = await _AGENT.run(
+            None,
+            deps=self._deps(info, side_question=True),
+            message_history=history,
+            model=self.studio.current.model,
+            model_settings=BTW_SETTINGS,
+            workspace=WorkspaceRef(provider="modal", id=info.sandbox_id),
+        )
+        return TextReply(text=str(result.output))
+
+    def observe_messages(self, messages: list[ModelMessage]) -> None:
+        """Called by LiveHistory, in workflow code, as the director's run progresses."""
+        self._live = messages
+
     @agent.accepts(mid_turn=MidTurn.ENQUEUE)
     async def set_phase(self, message: PhaseChange) -> TextReply:
         """Approve the storyboard (phase "script"), approve the script (phase "video"), or go back."""
@@ -297,19 +327,23 @@ class StoryboardDirectorWorkflow:
             return await self._run_model(prompt)
         finally:
             self._model_running = False
+            self._live = None
 
-    async def _run_model(self, prompt: str) -> str:
-        info = await self._ensure_sandbox()
-        deps = StudioDeps(
+    def _deps(self, info: SandboxInfo, *, side_question: bool = False) -> StudioDeps:
+        return StudioDeps(
             runner=self._runner,
             sandbox_id=info.sandbox_id,
             session_dir=info.session_dir,
             phase=self.studio.current.phase,
             repo=self.studio.current.repo,
+            side_question=side_question,
         )
+
+    async def _run_model(self, prompt: str) -> str:
+        info = await self._ensure_sandbox()
         result = await _AGENT.run(
             prompt,
-            deps=deps,
+            deps=self._deps(info),
             message_history=self._history,
             model=self.studio.current.model,
             # Continue in the current sandbox even if the history names an expired one.

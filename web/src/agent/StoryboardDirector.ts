@@ -107,6 +107,8 @@ export interface Wake {}
 export interface StoryboardDirector {
   initData: { data: StudioStart; required: false };
   handlers: {
+    /** Ask what the director is up to. Answered on the side, from its work so far: it never steers it. */
+    btw: { input: TextMessage; output: TextReply };
     /** Talk to the director. Sent while it is working, your message steers what it is doing. */
     chat: { input: TextMessage; output: TextReply };
     /** Switch models. Sent while the director is working, it takes effect when the turn ends. */

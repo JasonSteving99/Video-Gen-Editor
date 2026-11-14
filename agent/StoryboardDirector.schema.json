@@ -8,6 +8,16 @@
     "required": false
   },
   "handlers": {
+    "btw": {
+      "description": "Ask what the director is up to. Answered on the side, from its work so far: it never steers it.",
+      "mid_turn": "accept",
+      "input": {
+        "$ref": "#/$defs/TextMessage"
+      },
+      "output": {
+        "$ref": "#/$defs/TextReply"
+      }
+    },
     "chat": {
       "description": "Talk to the director. Sent while it is working, your message steers what it is doing.",
       "mid_turn": "accept",

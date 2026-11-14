@@ -18,6 +18,7 @@
   --line-soft: #dde8f3;
   --director: #ff5e1a;
   --director-soft: #fff0e8;
+  --command: #1f6fd1;
   --rec: #d92d4c;
   --ok: #10915a;
   --hilite: #f2b01e;
@@ -640,6 +641,8 @@ select {
   color: var(--ink);
 }
 .command-hint {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   font-weight: 400;
   color: var(--ink-3);
@@ -687,6 +690,71 @@ select {
 }
 .command-bar.working .send {
   background: var(--director);
+}
+.slash-menu {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  box-shadow: var(--shadow-2);
+}
+.slash-option {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  justify-content: start;
+  text-align: left;
+  white-space: normal;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+}
+.slash-option:hover:not(:disabled) {
+  border: none;
+}
+.slash-option.on,
+.slash-option.on:hover:not(:disabled) {
+  background: var(--paper-3);
+  border: none;
+}
+.slash-name {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--command);
+}
+.slash-args {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.slash-desc {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.slash-keys {
+  padding: 4px 12px 2px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.slash-keys kbd {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--line-soft);
+  background: var(--paper-2);
+}
+.command-bar.slash {
+  border-color: var(--line);
+}
+.slash-status {
+  font-weight: 400;
+}
+.slash-status-text {
+  color: var(--ink-2);
+  font-size: 12px;
 }
 .reply-peek {
   display: flex;
@@ -799,6 +867,25 @@ select {
   background: var(--director-soft);
   border: 1px solid rgba(255, 94, 26, 0.3);
   font-size: 13px;
+}
+/* A slash command, wherever it shows: the command bar's token, sent messages, the reply peek. */
+.slash-token {
+  color: var(--command);
+  font-weight: 750;
+}
+.command-token {
+  flex: none;
+  padding: 8px 0 8px 4px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.msg.user.btw {
+  background: var(--paper-3);
+  color: var(--ink);
+}
+.msg.assistant.btw {
+  border-left: 2px solid var(--paper-3);
+  padding-left: 10px;
 }
 .steer-label {
   color: var(--director);

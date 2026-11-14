@@ -11,6 +11,37 @@ import type {DirectorAt} from './director';
 type Message = HarnessMessage<Director>;
 type Steer = {key: string; text: string; status: 'enqueued' | 'claimed' | 'dropped'; toolId: string | null};
 
+/** Slash commands the command bar offers. Type `/` to see them. */
+type SlashCommand = {
+  name: string;
+  args: string;
+  /** Shown in the menu and while the command is being typed. */
+  description: string;
+  /** What sending does with the text after the command. */
+  send: (agent: AgentSession<Director>, args: string) => void;
+};
+const COMMANDS: SlashCommand[] = [
+  {
+    name: 'btw',
+    args: '[question]',
+    description: "Ask how it's going. Answered on the side from the director's work so far; it keeps working.",
+    send: (agent, args) => void agent.sendMessage('btw', {text: args || 'What are you up to right now, and how is it going?'}),
+  },
+];
+
+/** `/name ` typed in full at the start of the text: it becomes the command token. */
+function typedCommand(text: string): {command: SlashCommand; rest: string} | null {
+  const m = /^\/(\w+)\s([\s\S]*)$/.exec(text);
+  const command = m && COMMANDS.find((c) => c.name === m[1].toLowerCase());
+  return command ? {command, rest: m[2]} : null;
+}
+
+/** Commands matching a bare `/prefix` being typed (no space yet), for the menu. */
+function matchingCommands(text: string): SlashCommand[] {
+  const m = /^\/(\w*)$/.exec(text.trimStart());
+  return m ? COMMANDS.filter((c) => c.name.startsWith(m[1].toLowerCase())) : [];
+}
+
 /** The conversation, in a panel floating over the canvas. */
 export const Thread: React.FC<{agent: AgentSession<Director>; onClose: () => void}> = ({agent, onClose}) => {
   const messages = useMemo(() => [...agent.messages, ...agent.pending].filter((m) => m.handler !== 'wake'), [agent.messages, agent.pending]);
@@ -98,31 +129,65 @@ export const CommandBar: React.FC<{
       text: `Please address my open comments:\n${open.map((c) => `- [${c.id}] ${describeTarget(c.target, fps, panelTitle)}: ${c.text}`).join('\n')}`,
     });
 
-  // The director's latest reply, shown above the bar while the conversation is hidden.
+  // The director's latest reply, shown above the bar while the conversation is hidden. A /btw
+  // answer counts too, and shows even while the director works (that's when you ask one).
   const latest = useMemo(() => {
     for (let i = agent.messages.length - 1; i >= 0; i--) {
-      const text = agent.messages[i].parts
+      const m = agent.messages[i];
+      if (m.handler === 'btw') {
+        if (m.output?.text) return {key: m.key, text: m.output.text, btw: true};
+        continue;
+      }
+      const text = m.parts
         .filter((p): p is Extract<MessagePart, {type: 'reply_delta'}> => p.type === 'reply_delta')
         .map((p) => p.text)
         .join('')
         .trim();
-      if (text) return {key: agent.messages[i].key, text};
+      if (text) return {key: m.key, text, btw: false};
     }
     return null;
   }, [agent.messages]);
   const [seen, setSeen] = useState<string | null>(null);
 
+  // Slash commands: a menu while `/name` is being typed, then a token once one is chosen.
+  // The chosen command shows as a token before the text; `text` is then just its arguments.
+  const [command, setCommand] = useState<SlashCommand | null>(null);
+  const matches = matchingCommands(text);
+  const [menuIndex, setMenuIndex] = useState(0);
+  const [menuDismissed, setMenuDismissed] = useState(false);
+  const menuOpen = !command && matches.length > 0 && !menuDismissed && !disabled;
+  const selected = matches[Math.min(menuIndex, matches.length - 1)];
+  const edit = (value: string) => {
+    const typed = command ? null : typedCommand(value);
+    if (typed) {
+      setCommand(typed.command);
+      setText(typed.rest);
+    } else setText(value);
+  };
+  useEffect(() => {
+    setMenuIndex(0);
+    if (!text.startsWith('/')) setMenuDismissed(false);
+  }, [text]);
+  const choose = (c: SlashCommand) => {
+    setCommand(c);
+    setText('');
+    box.current?.focus();
+  };
+
   const send = () => {
-    if (!text.trim() || disabled) return;
-    void agent.sendMessage('chat', {text: text.trim()});
+    if ((!text.trim() && !command) || disabled) return;
+    if (command) command.send(agent, text.trim());
+    else void agent.sendMessage('chat', {text: text.trim()});
+    setCommand(null);
     setText('');
   };
 
   return (
     <div className="command">
-      {!threadOpen && latest && latest.key !== seen && !busy && (
+      {!threadOpen && latest && latest.key !== seen && (!busy || latest.btw) && (
         <div className="reply-peek">
           <button className="reply-peek-body" onClick={onToggleThread}>
+            {latest.btw && <span className="slash-token">/btw</span>}
             <Markdown text={latest.text.length > 420 ? `${latest.text.slice(0, 420)}…` : latest.text} />
           </button>
           <button className="icon" onClick={() => setSeen(latest.key)} aria-label="Dismiss">
@@ -135,39 +200,93 @@ export const CommandBar: React.FC<{
           Send {open.length} open comment{open.length === 1 ? '' : 's'} to the director
         </button>
       )}
+      {menuOpen && (
+        <div className="slash-menu" role="listbox" aria-label="Commands">
+          {matches.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              role="option"
+              aria-selected={c === selected}
+              className={`slash-option ${c === selected ? 'on' : ''}`}
+              onMouseDown={(e) => e.preventDefault() /* keep the textarea focused */}
+              onMouseEnter={() => setMenuIndex(matches.indexOf(c))}
+              onClick={() => choose(c)}
+            >
+              <span className="slash-name">
+                /{c.name} <span className="slash-args">{c.args}</span>
+              </span>
+              <span className="slash-desc">{c.description}</span>
+            </button>
+          ))}
+          <div className="slash-keys">
+            <kbd>Tab</kbd> or <kbd>Enter</kbd> to pick · <kbd>Esc</kbd> to close
+          </div>
+        </div>
+      )}
       <form
-        className={`command-bar ${busy ? 'working' : ''}`}
+        className={`command-bar ${busy ? 'working' : ''} ${command ? 'slash' : ''}`}
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
-        {busy && (
+        {command ? (
+          <div className="command-status slash-status">
+            <span className="slash-status-text">{command.description}</span>
+            <span className="command-hint">⌫ to remove</span>
+          </div>
+        ) : busy && (
           <div className="command-status" aria-live="polite">
             <span className="presence-dot" />
             <span>{at?.doing ?? 'Working'}</span>
-            <span className="command-hint">Type to steer it</span>
+            <span className="command-hint">Type to steer it · / for commands</span>
           </div>
         )}
         <div className="command-row">
           <button type="button" className={`icon ${threadOpen ? 'on' : ''}`} onClick={onToggleThread} aria-label={threadOpen ? 'Hide the conversation' : 'Show the conversation'} title="Conversation">
             {threadOpen ? <ChevronDown size={18} /> : <MessageSquare size={18} />}
           </button>
+          {command && <span className="slash-token command-token">/{command.name}</span>}
           <textarea
             ref={box}
             rows={1}
             value={text}
             disabled={!!disabled}
-            placeholder={disabled ?? (busy ? 'Steer the director…' : 'Ask the director for a change, or describe your video…')}
-            onChange={(e) => setText(e.target.value)}
+            placeholder={disabled ?? (busy ? 'Steer the director, or / for commands…' : 'Ask the director for a change, or / for commands…')}
+            onChange={(e) => edit(e.target.value)}
             onKeyDown={(e) => {
+              const el = e.currentTarget;
+              if (command && e.key === 'Backspace' && el.selectionStart === 0 && el.selectionEnd === 0) {
+                e.preventDefault();
+                setCommand(null);
+                return;
+              }
+              if (menuOpen) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  const step = e.key === 'ArrowDown' ? 1 : -1;
+                  setMenuIndex((i) => (Math.min(i, matches.length - 1) + step + matches.length) % matches.length);
+                  return;
+                }
+                if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+                  e.preventDefault();
+                  choose(selected);
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setMenuDismissed(true);
+                  return;
+                }
+              }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 send();
               }
             }}
           />
-          <button className="send" disabled={!text.trim() || !!disabled} aria-label={busy ? 'Steer' : 'Send'}>
+          <button className="send" disabled={(!text.trim() && !command) || !!disabled} aria-label={busy ? 'Steer' : 'Send'}>
             <ArrowUp size={18} />
           </button>
         </div>
@@ -189,6 +308,25 @@ const SteerChip: React.FC<{steer: Steer}> = ({steer}) => (
 
 const MessageView: React.FC<{message: Message; steers?: Steer[]; onRetry: () => void}> = ({message: m, steers, onRetry}) => {
   let head: React.ReactNode = null;
+  if (m.handler === 'btw') {
+    return (
+      <>
+        <div className="msg user btw">
+          <span className="slash-token">/btw</span> {m.input.text}
+        </div>
+        {m.output?.text ? (
+          <div className="msg assistant btw">
+            <Markdown text={m.output.text} />
+          </div>
+        ) : m.status === 'error' ? (
+          <div className="msg error">{cleanError(m.error)}</div>
+        ) : (
+          // Streams like any director reply until the handler returns its answer.
+          <Parts parts={m.parts} steers={[]} running />
+        )}
+      </>
+    );
+  }
   if (m.handler === 'chat') {
     // Sent while the director was working: it steered that turn, and shows inside it.
     if (m.disposition === 'joined' && m.steering.length > 0) return null;

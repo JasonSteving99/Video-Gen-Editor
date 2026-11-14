@@ -21,6 +21,7 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
+from .btw import BTW_MARKER, STILL_RUNNING
 from .config import STUDIO_ROOT
 
 TIMELINE = {
@@ -71,6 +72,17 @@ def _contents(messages: list[ModelMessage]) -> list[object]:
 
 async def _stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
     turn = _this_turn(messages)
+    question = [c for c in _contents(turn[:1]) if isinstance(c, str) and c.startswith(BTW_MARKER)]
+    if question:
+        # A /btw side run: report what it was given, so tests can check it's the director's own context.
+        settings = info.model_settings or {}
+        last = messages[-1]
+        placeholders = sum(isinstance(p, ToolReturnPart) and p.content == STILL_RUNNING for p in last.parts) if isinstance(last, ModelRequest) else 0
+        yield (
+            f"Scripted side answer: {len(messages)} messages of history, {len(info.function_tools)} tools declared, "
+            f"tool_choice={settings.get('tool_choice')!r}, {placeholders} tool call(s) still running."
+        )
+        return
     done = sum(isinstance(p, ToolReturnPart) for m in turn if isinstance(m, ModelRequest) for p in m.parts)
     if done < len(STEPS):
         name, args = STEPS[done]
