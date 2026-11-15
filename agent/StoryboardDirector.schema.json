@@ -93,6 +93,26 @@
           ],
           "title": "Model",
           "type": "string"
+        },
+        "review_model": {
+          "anyOf": [
+            {
+              "enum": [
+                "openai:gpt-6.1-terra",
+                "openai:gpt-6-luna",
+                "openai:gpt-6.1-sol",
+                "anthropic:claude-sonnet-5-5",
+                "anthropic:claude-haiku-5-5"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Also switch the frame reviewers' model.",
+          "title": "Review Model"
         }
       },
       "required": [
@@ -239,6 +259,19 @@
           "title": "Model",
           "type": "string"
         },
+        "review_model": {
+          "default": "openai:gpt-6.1-terra",
+          "description": "The vision model review_frames' reviewer subagents run on (cheaper than the director's by default).",
+          "enum": [
+            "openai:gpt-6.1-terra",
+            "openai:gpt-6-luna",
+            "openai:gpt-6.1-sol",
+            "anthropic:claude-sonnet-5-5",
+            "anthropic:claude-haiku-5-5"
+          ],
+          "title": "Review Model",
+          "type": "string"
+        },
         "repo": {
           "anyOf": [
             {
@@ -286,6 +319,18 @@
             "scripted"
           ],
           "title": "Model",
+          "type": "string"
+        },
+        "review_model": {
+          "default": "openai:gpt-6.1-terra",
+          "enum": [
+            "openai:gpt-6.1-terra",
+            "openai:gpt-6-luna",
+            "openai:gpt-6.1-sol",
+            "anthropic:claude-sonnet-5-5",
+            "anthropic:claude-haiku-5-5"
+          ],
+          "title": "Review Model",
           "type": "string"
         },
         "preview_url": {
@@ -342,6 +387,7 @@
         "title",
         "phase",
         "model",
+        "review_model",
         "preview_url",
         "sandbox_id",
         "session_dir",

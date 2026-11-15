@@ -1,0 +1,39 @@
+{
+  "wordsPerMinute": 150,
+  "leadInSec": 0.5,
+  "lines": [
+    {"id":"l1","panelId":"p1","kind":"scene","text":"An OKF bundle can already list its concepts.","cue":"Full-frame presenter; the OKF concept nodes appear on 'concepts'."},
+    {"id":"l2","panelId":"p1","kind":"scene","text":"But if its notes use wikilinks,","cue":"The label [[wikilinks]] appears beside the presenter on 'wikilinks'."},
+    {"id":"l3","panelId":"p1","kind":"scene","text":"the graph used to miss their relationships.","cue":"Show disconnected nodes; the missing edge flashes on 'relationships'."},
+    {"id":"l4","panelId":"p1","kind":"scene","text":"PR two ninety-five makes those links visible.","cue":"Draw the connecting edge on 'visible'.","pauseAfterSec":0.7},
+
+    {"id":"l5","panelId":"p2","kind":"transition","text":"Previously, the reader found Markdown links, not wikilinks.","cue":"Slide into split view; show BEFORE on 'Previously' and highlight double brackets on 'wikilinks'."},
+    {"id":"l7","panelId":"p2","kind":"scene","text":"In the test, coffee becomes an edge to prefs slash coffee.","cue":"Reveal 'Likes [[coffee]] and [[tea]].'; draw people/ana → prefs/coffee on 'edge'."},
+    {"id":"l9","panelId":"p2","kind":"scene","text":"Tea is dangling: its concept is missing.","cue":"Draw the dashed edge to tea on 'dangling'; show its missing target on 'missing'.","pauseAfterSec":0.7},
+    {"id":"l10","panelId":"p2","kind":"scene","text":"Embeds, headings, and aliases are recognized too.","cue":"Reveal the supported forms ![[target]], [[target#heading]], and [[target|alias]] on 'Embeds'."},
+
+    {"id":"l11","panelId":"p3","kind":"transition","text":"In TypeScript core, a new scanner finds bracket pairs.","cue":"Cut to wikilinkTargetsIn; highlight its bracket searches on 'pairs'."},
+    {"id":"l13","panelId":"p3","kind":"scene","text":"It extracts the text inside those brackets.","cue":"Highlight line.slice(open + 2, close) on 'inside'."},
+    {"id":"l14","panelId":"p3","kind":"scene","text":"Link targets combines those with ordinary Markdown targets.","cue":"Show the actual linkTargets target-combining lines from the same file on 'combines'."},
+    {"id":"l15","panelId":"p3","kind":"scene","text":"Fenced code is skipped; duplicates and self links are removed.","cue":"Highlight the fence guard on 'skipped', then deduplication and self-link filtering on 'removed'."},
+
+    {"id":"l16","panelId":"p4","kind":"transition","text":"Next, the reader resolves the target.","cue":"Wipe to split view; the RESOLVE heading lands on 'resolves'."},
+    {"id":"l17","panelId":"p4","kind":"scene","text":"Wikilink paths start at the bundle root.","cue":"Show a bundle-root marker on 'root'."},
+    {"id":"l18","panelId":"p4","kind":"scene","text":"Headings and aliases are stripped, and the extension is optional.","cue":"Strip #heading and |alias from the supported form on 'stripped'; reveal optional .md on 'optional'."},
+    {"id":"l19","panelId":"p4","kind":"scene","text":"An exact concept ID wins over a matching path ending.","cue":"Reveal the test's [[todo]] → todo on 'wins'; place work/todo beneath it."},
+    {"id":"l21","panelId":"p4","kind":"scene","text":"Otherwise a unique ending works: ana resolves to people slash ana.","cue":"Highlight UNIQUE ENDING on 'unique'; animate [[ana]] → people/ana on 'resolves'.","pauseAfterSec":0.6},
+    {"id":"l22","panelId":"p4","kind":"scene","text":"But notes matches both work slash notes and home slash notes.","cue":"Reveal both test paths from [[notes]] on 'both'."},
+    {"id":"l23","panelId":"p4","kind":"scene","text":"So it stays notes, which is dangling in this case.","cue":"Leave target notes unresolved and mark it dangling on 'dangling'.","pauseAfterSec":0.7},
+
+    {"id":"l24","panelId":"p5","kind":"transition","text":"After the walk, the graph builder indexes concept IDs","cue":"Morph into Python's build_okf_graph excerpt; highlight known and _by_path_ending(known) on 'indexes'."},
+    {"id":"l26","panelId":"p5","kind":"scene","text":"by path ending, once for the whole graph.","cue":"Show the shared suffix index feeding each concept on 'once'."},
+    {"id":"l27","panelId":"p5","kind":"scene","text":"Then it resolves each body and creates OKF link records.","cue":"Highlight the _link_targets loop and OKFLink constructor on 'creates'."},
+    {"id":"l28","panelId":"p5","kind":"scene","text":"Targets absent from the known set are marked dangling.","cue":"Highlight dangling=target not in known on 'dangling'.","pauseAfterSec":0.6},
+    {"id":"l29","panelId":"p5","kind":"scene","text":"The TypeScript worker follows the same flow.","cue":"Label the parallel worker function buildOkfGraph on 'TypeScript'."},
+
+    {"id":"l30","panelId":"p6","kind":"transition","text":"This read-side change is on without a new option.","cue":"Fade back to full-frame camera; READ callout appears on 'read-side' and 'NO NEW OPTION' on 'option'."},
+    {"id":"l32","panelId":"p6","kind":"scene","text":"Agents are still told to write Markdown links.","cue":"Reveal the WRITE · MARKDOWN callout on 'Markdown'."},
+    {"id":"l33","panelId":"p6","kind":"scene","text":"Both implementations have tests, and a reviewer verified","cue":"Show Python and TypeScript test labels on 'tests'."},
+    {"id":"l34","panelId":"p6","kind":"scene","text":"wikilinks in the bundle viewer in a live example.","cue":"Show 'REVIEWER VERIFIED · LIVE EXAMPLE' on 'viewer'; hold on the presenter.","pauseAfterSec":0.8}
+  ]
+}

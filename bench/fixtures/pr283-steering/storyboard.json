@@ -1,0 +1,91 @@
+{
+  "title": "Mid-turn steering: ride the next tool result",
+  "logline": "A two-minute, camera-led technical speed round tracing PR #283 from a mid-turn user message to a model-facing tool result, including safe claims, blocked inner calls, and dropped leftovers.",
+  "style": "1920x1080. Dark engineering motion design: midnight #0B1020, elevated panels #151F35, off-white #F3F6FC, muted blue #9CAEC9. Cyan #52D6F5 for tool calls and results, amber #FFC46B for queued steering, mint #6DE0AC for claimed steering, coral #FF7C87 for blocked claims or dropped leftovers (always labeled distinctly). Inter/system-ui typography, large labels, generous margins, crisp connectors, message packets traveling through a persistent agent-tool-model loop. Real Python code in short excerpts, approximately 12 lines maximum at a time, with source filenames and highlights; no fabricated code. Speaker visible in every beat: split camera on right for framing/code, bottom-right PiP for larger animations. Keep the lower-right 500x330 area clear in PiP scenes. Behavior is an explicitly labeled illustrative animation grounded in implementation and tests, not a live console recording or a guaranteed model response. Brisk purposeful motion, not slide changes; amber message becomes an attached mint payload only at the eligible return boundary.",
+  "panels": [
+    {
+      "id": "p1",
+      "title": "Before: wait. After: steer this turn.",
+      "layout": "split",
+      "durationSec": 12,
+      "narration": "Frame the change: Monty's ask used to enqueue messages behind the busy turn. Now a message can join and steer the open turn without cancelling the running tool.",
+      "visual": "Speaker on right. Left: BEFORE message waits outside the turn; AFTER the same message enters the active-turn boundary. Small PR #283 label. In video, briefly show the actual old decorator from the merge-base version of python/examples/monty/conversational_workflow.py beside the new ACCEPT decorator at line 167, sequentially rather than two full code panes.",
+      "motion": "A message hits the old turn boundary and waits; the boundary transforms into an entry gate for the new behavior. The running tool pulse continues throughout: not a cancellation.",
+      "transition": "cut",
+      "image": "storyboard/p1.svg",
+      "media": []
+    },
+    {
+      "id": "p2",
+      "title": "Watch the message queue while a tool runs",
+      "layout": "pip",
+      "durationSec": 18,
+      "narration": "Walk through an illustrative travel-agent interaction. While a tool is already running, the user sends Only cities by the sea. The handler queues steering immediately; the model has not seen it yet.",
+      "visual": "Large model-to-run_travel_code loop with a running outer tool, a user message packet, and an amber steering queue. Label the sequence Behavior walkthrough, not a live recording. Status reads QUEUED / waiting for an outermost tool result. Speaker bottom-right.",
+      "motion": "Tool starts first. User packet arrives mid-flight, lands in the queue and triggers steering_enqueued. Keep the model unchanged and the tool running, demonstrating that admission and queueing are not delivery.",
+      "transition": "morph",
+      "image": "storyboard/p2.svg",
+      "media": []
+    },
+    {
+      "id": "p3",
+      "title": "One handler: idle opens, busy steers",
+      "layout": "split",
+      "durationSec": 18,
+      "narration": "Trace the real ask handler: ACCEPT permits joining; ctx.joined_turn selects steer(message.text) and an immediate empty reply. Idle messages still start the normal chat turn. The runner gives each queued steer its own ID and publishes the enqueue event.",
+      "visual": "Speaker right. Left, real CodePanel from python/examples/monty/conversational_workflow.py lines 167–178, highlighting 174–178. Follow with a brief focused excerpt from python/temporal_agent_harness/harness/agent_workflow.py lines 3591–3599 for the queue and event. Never display both excerpts simultaneously. Small ID chip connects the message to the queue.",
+      "motion": "Highlight the decorator, then branch on joined_turn; amber packet moves into steer. Idle branch briefly lights separately. Return immediately while the active model-loop participant remains open.",
+      "transition": "cut",
+      "image": "storyboard/p3.svg",
+      "media": []
+    },
+    {
+      "id": "p4",
+      "title": "Claim once; append at the model-input boundary",
+      "layout": "pip",
+      "durationSec": 22,
+      "narration": "When the eligible tool result resolves, model-input code claims all queued messages in order and appends their XML block. Monty's custom loop does this explicitly; OpenAI Agents and Pydantic AI adapters do it automatically. The next model request contains the result plus steering. Claimed means attached for model input, not proof the model read or obeyed it.",
+      "visual": "Stage A: actual code from conversational_workflow.py lines 241–248. Stage B: enlarge result packet showing original tool result followed by the steering_messages block with the real fixed preamble and Only cities by the sea message; render implementation comes from harness/steering.py lines 43–48. Queue empties; event chip steering_claimed links steering IDs to tool_id. Model resumes with coastal constraint shown as received context, not a fabricated final answer. Speaker bottom-right.",
+      "motion": "Result resolves, the queue is claimed and cleared atomically, amber packet attaches to the result and turns mint, combined packet returns to model. A brief parallel-return branch shows the first eligible claimant gets the batch once, not once per tool. Preserve a separate unchanged tool_end output chip.",
+      "transition": "morph",
+      "image": "storyboard/p4.svg",
+      "media": []
+    },
+    {
+      "id": "p5",
+      "title": "Blocked here: inner host calls are not model input",
+      "layout": "pip",
+      "durationSec": 24,
+      "narration": "Zoom inside Code Mode: host-call results go to the script, so attaching text would corrupt structured values. claim_steering returns None while an outer tool remains in the current context, leaving the queue intact. Only the outer run_travel_code result can carry it back to the model. This is a blocked claim, not a rejected steering message.",
+      "visual": "Nested diagram: MODEL outside run_travel_code, with SCRIPT and HOST CALL inside. Inner return arrow ends at the script and is marked structured value unchanged; a blocked steering connector leaves the amber queue intact. Show actual guard from agent_workflow.py lines 3619–3624. Then pull out to show the outer result carrying steering. Source-backed by test_steering.py lines 320–334. Speaker bottom-right. Explicit label: No steering_rejected lifecycle state.",
+      "motion": "Camera zooms into outer tool. Steering tries the inner return boundary; coral gate blocks the claim and message springs back into amber queue. Host result passes untouched. Once outer call returns, gate opens and packet joins only the model-facing result. Long scripts wait; no host-boundary interruption.",
+      "transition": "zoom",
+      "image": "storyboard/p5.svg",
+      "media": []
+    },
+    {
+      "id": "p6",
+      "title": "No eligible result? Drop at turn end.",
+      "layout": "pip",
+      "durationSec": 16,
+      "narration": "Show the other outcome: the turn ends with steering still queued. It is cleared and reported as dropped before turn_end; nothing leaks into the next turn. Show a resend affordance, consistent with the product UI. Distinguish dropped steering from a blocked claim that remains queued.",
+      "visual": "Active-turn lane closes with an amber queued packet. Coral steering_dropped event precedes turn_end; next-turn lane is visibly empty. Small notice: Not sent to the model / Send again. Actual code excerpt agent_workflow.py lines 3184–3191. Speaker bottom-right.",
+      "motion": "Turn boundary closes, queue packet moves to a dropped notice, then next-turn boundary opens empty. Enqueue-to-drop path branches off the persistent lifecycle rail; do not animate automatic resend.",
+      "transition": "cut",
+      "image": "storyboard/p6.svg",
+      "media": []
+    },
+    {
+      "id": "p7",
+      "title": "The contract in one picture",
+      "layout": "split",
+      "durationSec": 10,
+      "narration": "Recap: queue now, claim at an eligible outer tool result, or drop at turn end. Steering rides model-facing results, never script-facing values. Both Python and TypeScript implement the same contract.",
+      "visual": "Speaker right, concise lifecycle left: QUEUED branches to CLAIMED or DROPPED; blocked inner claim loops back to QUEUED rather than creating a rejected status. Footer names Python + TypeScript and PR #283. Small source label: test_steering.py covers nested calls, parallel claims, and next-turn isolation; do not imply tests were run for this video.",
+      "motion": "Replay the message packet along the successful path, then briefly illuminate the drop branch. Resolve into a held final diagram with camera visible.",
+      "transition": "morph",
+      "image": "storyboard/p7.svg",
+      "media": []
+    }
+  ]
+}

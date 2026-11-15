@@ -65,6 +65,9 @@ class RepoInfo(HarnessState):
     """For a pull request: the branch it merges into (fetched as origin/<base>)."""
     pr_branch: str | None = None
     """For a pull request: the local branch holding its head."""
+    merge_base: str | None = None
+    """For a pull request: the commit it forked from (the code before it)."""
+    merged: bool = False
 
 
 def parse_repo_url(text: str) -> RepoSource:
@@ -134,7 +137,7 @@ _NOT_PUBLIC = re.compile(
 )
 
 
-def _clone_script(source: RepoSource, base: str | None) -> str:
+def _clone_script(source: RepoSource, base: str | None, base_sha: str | None = None) -> str:
     q = shlex.quote
     lines = [
         "set -euo pipefail",
@@ -157,6 +160,11 @@ def _clone_script(source: RepoSource, base: str | None) -> str:
         if base:
             lines.append(f"git fetch --quiet --filter=blob:none origin +refs/heads/{q(base)}:refs/remotes/origin/{q(base)}")
         lines.append(f"git checkout --quiet --force {branch}")
+        # The code before the PR: where it forked from its base. Not origin/<base>, which for a merged PR
+        # already contains the change; GitHub's base.sha is the base tip the PR was opened against.
+        fork_from = q(base_sha) if base_sha else (f"origin/{q(base)}" if base else "")
+        if fork_from:
+            lines.append(f"echo \"MERGE_BASE=$(git merge-base {fork_from} {branch} 2>/dev/null || true)\"")
     elif source.ref:
         lines.append(f"git fetch --quiet --filter=blob:none origin {q(source.ref)}")
         lines.append("git checkout --quiet --force --detach FETCH_HEAD")
@@ -260,7 +268,8 @@ async def attach_repo(request: AttachRepoRequest) -> RepoInfo:
 
     sandbox = await modal.Sandbox.from_id.aio(request.sandbox_id)
     process = await sandbox.exec.aio(
-        "bash", "-c", _clone_script(source, base), workdir=request.session_dir, timeout=20 * 60
+        "bash", "-c", _clone_script(source, base, (pr or {}).get("base", {}).get("sha") if pr else None),
+        workdir=request.session_dir, timeout=20 * 60
     )
     code = await process.wait.aio()
     stdout = await process.stdout.read.aio()
@@ -288,6 +297,8 @@ async def attach_repo(request: AttachRepoRequest) -> RepoInfo:
         pr_title=(pr or {}).get("title"),
         base=base,
         pr_branch=f"pr-{source.pr}" if source.pr else None,
+        merge_base=values.get("MERGE_BASE") or None,
+        merged=bool((pr or {}).get("merged")),
     )
     notes = _notes(info, pr_notes)
     write = await sandbox.exec.aio("bash", "-c", f"cat > {REPO_NOTES}", workdir=request.session_dir)
@@ -315,10 +326,23 @@ def _notes(info: RepoInfo, pr_notes: str) -> str:
         "",
     ]
     if info.pr:
-        range_ = f"origin/{info.base}...{info.pr_branch}" if info.base else f"{info.pr_branch}"
+        range_ = f"{info.merge_base[:12]}..{info.pr_branch}" if info.merge_base else (
+            f"origin/{info.base}...{info.pr_branch}" if info.base else f"{info.pr_branch}"
+        )
         out += [
             "## Seeing the change",
             "",
+        ]
+        if info.merge_base:
+            merged = (
+                f" The PR is merged, so `origin/{info.base}` already contains the change: never use it for the before."
+                if info.merged else ""
+            )
+            out += [
+                f"- Before the PR: commit `{info.merge_base}` (its merge-base).{merged} The old version of a file:",
+                f"  `git -C {REPO_DIR} show {info.merge_base[:12]}:path/to/file.py > code/file.before.py`",
+            ]
+        out += [
             f"- Files changed: `git -C {REPO_DIR} diff --stat {range_}`",
             f"- The full diff: `git -C {REPO_DIR} diff {range_}` (add `-- <path>` for one file)",
             f"- Its commits: `git -C {REPO_DIR} log --oneline {range_.replace('...', '..')}`",

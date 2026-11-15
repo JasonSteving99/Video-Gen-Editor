@@ -9,3 +9,6 @@ temporal.toml
 # Python (agent/)
 .venv/
 __pycache__/
+
+# Benchmark outputs (event streams, metrics): local only
+bench/results/

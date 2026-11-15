@@ -35,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
     import pydantic_ai_harness.modal_sandbox  # noqa: F401
     from pydantic import BaseModel, Field
     from pydantic_ai import Agent, RunContext
+    from pydantic_ai.exceptions import ModelQuotaExceededError, ModelRequestRejectedError
     from pydantic_ai.messages import ModelMessage
     from pydantic_ai.workspaces import WorkspaceRef
     from pydantic_ai_harness.coder import Coder
@@ -60,8 +61,13 @@ with workflow.unsafe.imports_passed_through():
     from .bridge import HarnessToolBridge
     from .btw import BTW_SETTINGS, LiveHistory, side_question_history
     from .config import AGENT_NAME, WORKFLOW_TYPE
-    from .instructions import Phase, instructions
-    from .models import DEFAULT_MODEL, ModelChoice, check_model
+    from pydantic_ai_harness.warn_on_cache_busts import WarnOnCacheBusts
+
+    from .history import image_retention
+    from .model_images import ImageReads
+    from .instructions import Phase, instructions, turn_context
+    from .studio_tools import studio_tools
+    from .models import DEFAULT_MODEL, DEFAULT_REVIEW_MODEL, ModelChoice, ReviewModelChoice, check_model
     from .repo import AttachRepoRequest, RepoInfo, RepoSource, attach_repo, parse_repo_url
     from .scripted import scripted_model
     from .ui_tools import UI_TOOLS
@@ -70,6 +76,8 @@ with workflow.unsafe.imports_passed_through():
         SandboxRequest,
         StudioWorkspace,
         ensure_session_sandbox,
+        SummaryRequest,
+        project_summary,
         stop_session_sandbox,
     )
 
@@ -81,12 +89,15 @@ class StudioDeps(HarnessDeps):
     session_dir: str
     phase: Phase = "storyboard"
     repo: RepoInfo | None = None
+    review_model: str = DEFAULT_REVIEW_MODEL
+    """The vision model review_frames' reviewers run on."""
     side_question: bool = False
     """A `btw` run: answers from the history, can't use tools, isn't mirrored as the director's work."""
 
 
 def _instructions(ctx: RunContext[StudioDeps]) -> str:
-    return instructions(ctx.deps.phase, ctx.deps.repo)
+    # Static for the session (no phase, no per-turn state), so the provider caches the whole prefix.
+    return instructions(ctx.deps.repo)
 
 
 # Tools the studio web app runs (callback tools); they go through the harness directly.
@@ -100,14 +111,45 @@ _AGENT = Agent(
     name=AGENT_NAME,
     deps_type=StudioDeps,
     instructions=_instructions,
-    toolsets=[_UI_TOOLS],
+    toolsets=[_UI_TOOLS, studio_tools],
     capabilities=[
         StudioWorkspace(),
         # Delegation and repo instruction files aren't useful here; the file and shell tools are.
         Coder(repo_context=False, sub_agents=False),
         HarnessToolBridge(skip=frozenset(tool.__name__ for tool in UI_TOOLS)),
+        # read_file on an image: downscaled through image_for_model, with max_edge and region (inside the
+        # bridge, so the harness still sees the call).
+        ImageReads(),
         LiveHistory(),
-        TemporalAgentHarnessDurability(models={"scripted": harness_model(scripted_model())}),
+        # Images are replaced with a stub once superseded or when their turn ends (see history.py).
+        image_retention(),
+        # Logs a warning when a request stops reading the cached prefix back.
+        WarnOnCacheBusts(),
+        TemporalAgentHarnessDurability(
+            models={"scripted": harness_model(scripted_model())},
+            # Long generations are normal (80 s, 6k tokens): give calls 5 minutes and rely on the model
+            # activity's heartbeats to catch a stalled one. Retry transport errors, timeouts, 429s and 5xx
+            # with backoff; requests the provider rejected (4xx: invalid request, context length, auth)
+            # and exhausted quotas can't succeed on another attempt.
+            model_activity_config=workflow.ActivityConfig(
+                start_to_close_timeout=timedelta(minutes=5),
+                heartbeat_timeout=timedelta(seconds=30),
+                retry_policy=RetryPolicy(
+                    initial_interval=timedelta(seconds=2),
+                    backoff_coefficient=2.0,
+                    maximum_interval=timedelta(seconds=60),
+                    maximum_attempts=5,
+                ),
+            ),
+            non_retryable_model_errors=(ModelRequestRejectedError, ModelQuotaExceededError),
+            # Studio tools bundle and render in the sandbox (layout checks, reviews): minutes, not the
+            # default 60 seconds. Not retried: a failure comes back to the model as the tool's result.
+            toolset_activity_config={
+                "studio-tools": workflow.ActivityConfig(
+                    start_to_close_timeout=timedelta(minutes=12), retry_policy=RetryPolicy(maximum_attempts=1)
+                )
+            },
+        ),
     ],
 )
 
@@ -118,6 +160,7 @@ class StudioState(HarnessState):
     title: str = "Untitled video"
     phase: Phase = "storyboard"
     model: ModelChoice = DEFAULT_MODEL
+    review_model: ReviewModelChoice = DEFAULT_REVIEW_MODEL
     preview_url: str | None = Field(default=None, description="Public URL serving the session's files.")
     sandbox_id: str | None = None
     session_dir: str | None = None
@@ -129,6 +172,10 @@ class StudioStart(BaseModel):
 
     title: str = Field(default="Untitled video", description="What the video is called.")
     model: ModelChoice = Field(default=DEFAULT_MODEL, description="The model the director runs on. Change it later with set_model.")
+    review_model: ReviewModelChoice = Field(
+        default=DEFAULT_REVIEW_MODEL,
+        description="The vision model review_frames' reviewer subagents run on (cheaper than the director's by default).",
+    )
     repo: str | None = Field(
         default=None,
         description=(
@@ -142,6 +189,7 @@ class ModelChange(BaseModel):
     """Switch the model the director runs on, from the next turn on."""
 
     model: ModelChoice
+    review_model: ReviewModelChoice | None = Field(default=None, description="Also switch the frame reviewers' model.")
 
 
 class Wake(BaseModel):
@@ -195,9 +243,11 @@ class StoryboardDirectorWorkflow:
     @agent.setup
     async def setup(self) -> None:
         await self._require_model(self._start.model)
+        await self._require_model(self._start.review_model)
         source = self._repo_source()  # before the sandbox starts, so a bad URL fails right away
         with self.studio.mutate() as draft:
             draft.model = self._start.model
+            draft.review_model = self._start.review_model
             draft.title = self._start.title.strip() or "Untitled video"
         info = await self._ensure_sandbox()
         if source:
@@ -278,9 +328,13 @@ class StoryboardDirectorWorkflow:
     async def set_model(self, message: ModelChange) -> TextReply:
         """Switch models. Sent while the director is working, it takes effect when the turn ends."""
         await self._require_model(message.model)
+        if message.review_model:
+            await self._require_model(message.review_model)
         previous = self.studio.current.model
         with self.studio.mutate() as draft:
             draft.model = message.model
+            if message.review_model:
+                draft.review_model = message.review_model
         return TextReply(text=f"Switched from {previous} to {message.model}. The conversation continues as is.")
 
     @agent.accepts(mid_turn=MidTurn.ACCEPT)
@@ -336,13 +390,21 @@ class StoryboardDirectorWorkflow:
             session_dir=info.session_dir,
             phase=self.studio.current.phase,
             repo=self.studio.current.repo,
+            review_model=self.studio.current.review_model,
             side_question=side_question,
         )
 
     async def _run_model(self, prompt: str) -> str:
         info = await self._ensure_sandbox()
+        # The phase and the project's state ride on the message (not the instructions, which stay cached).
+        summary = await workflow.execute_activity(
+            project_summary,
+            SummaryRequest(sandbox_id=info.sandbox_id, session_dir=info.session_dir),
+            start_to_close_timeout=timedelta(minutes=2),
+            retry_policy=RetryPolicy(maximum_attempts=2),
+        )
         result = await _AGENT.run(
-            prompt,
+            turn_context(self.studio.current.phase, summary) + prompt,
             deps=self._deps(info),
             message_history=self._history,
             model=self.studio.current.model,

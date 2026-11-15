@@ -1,5 +1,5 @@
 import {scriptStart, speakerTakes} from './media';
-import type {Script, ScriptLine, Take} from './types';
+import type {Script, ScriptLine, Storyboard, Take} from './types';
 
 // Script timing: the single clock the teleprompter, the scenes (via at()), and the timeline share.
 // Times are seconds from script time 0. Before recording it is planned from the script's pace (and is the
@@ -141,4 +141,23 @@ export function lineAt(timing: ScriptTiming, t: number): number {
     if (l.start <= t) index = i;
   });
   return index;
+}
+
+/**
+ * The storyboard with each scripted panel's narration and durationSec taken from the script (and the
+ * recorded takes' timing), so nobody has to keep them in sync by hand. Panels without lines keep theirs.
+ */
+export function syncPanels(storyboard: Storyboard, script: Script | null, takes: Take[] = []): Storyboard {
+  if (!script?.lines.length) return storyboard;
+  const timing = timeScript(script, takes);
+  return {
+    ...storyboard,
+    panels: storyboard.panels.map((panel) => {
+      const lines = timing.lines.filter((l) => l.panelId === panel.id);
+      if (!lines.length) return panel;
+      const last = lines[lines.length - 1];
+      const seconds = last.end + (last.pauseAfterSec ?? DEFAULT_PAUSE) - lines[0].start;
+      return {...panel, narration: lines.map((l) => l.text).join(' '), durationSec: Math.round(seconds * 10) / 10};
+    }),
+  };
 }

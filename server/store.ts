@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {watch} from 'chokidar';
+import {syncPanels} from '../src/runtime/script';
 import type {Comment, ProjectState, Script, Storyboard, Take, Timeline} from '../src/runtime/types';
 
 // The studio runtime serves ONE project: the agent session's directory on the shared volume.
@@ -38,15 +39,19 @@ export async function loadState(): Promise<ProjectState> {
   const dir = PROJECT;
   const problems: string[] = [];
   const renders = await fs.readdir(path.join(dir, 'renders')).catch(() => [] as string[]);
-  const sceneFiles = (await fs.readdir(path.join(dir, 'scenes')).catch(() => [] as string[])).filter((f) => /\.(tsx|jsx)$/.test(f));
+  const sceneFiles = (await fs.readdir(path.join(dir, 'scenes')).catch(() => [] as string[])).filter((f) => /^[^.].*\.(tsx|jsx)$/.test(f));
   const scenes = await Promise.all(
     sceneFiles.map(async (file) => ({name: file.replace(/\.\w+$/, ''), file, mtime: (await fs.stat(path.join(dir, 'scenes', file))).mtimeMs})),
   );
+  const storyboard = await readJson<Storyboard | null>(path.join(dir, 'storyboard.json'), null, problems);
+  const script = await readJson<Script | null>(path.join(dir, 'script.json'), null, problems);
+  const takes = await readJson<Take[]>(path.join(dir, 'media', 'takes.json'), [], problems);
   return {
-    storyboard: await readJson<Storyboard | null>(path.join(dir, 'storyboard.json'), null, problems),
+    // Scripted panels' narration and durations come from the script, not from storyboard.json.
+    storyboard: storyboard?.panels ? syncPanels(storyboard, script, takes) : storyboard,
     timeline: await readJson<Timeline | null>(path.join(dir, 'timeline.json'), null, problems),
-    script: await readJson<Script | null>(path.join(dir, 'script.json'), null, problems),
-    takes: await readJson<Take[]>(path.join(dir, 'media', 'takes.json'), [], problems),
+    script,
+    takes,
     comments: await readJson<Comment[]>(path.join(dir, 'comments.json'), [], problems),
     scenes,
     renders: renders.filter((f) => f.endsWith('.mp4')).sort().reverse(),

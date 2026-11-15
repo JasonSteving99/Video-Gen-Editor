@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<rect width="1920" height="1080" fill="#0B1220"/><circle cx="1460" cy="275" r="420" fill="#18263A"/><path d="M1100 1080c25-250 172-370 333-370s311 120 340 370" fill="#35465C"/><circle cx="1435" cy="554" r="160" fill="#53677C"/>
+<text x="120" y="155" fill="#55D8D0" font-family="Inter,system-ui" font-size="33" font-weight="700" letter-spacing="4">05 / TAKEAWAY</text><text x="120" y="280" fill="#F4F2EA" font-family="Inter,system-ui" font-size="72" font-weight="700">Read more.</text><text x="120" y="370" fill="#F4F2EA" font-family="Inter,system-ui" font-size="72" font-weight="700">Write the same.</text>
+<rect x="120" y="460" width="760" height="85" rx="16" fill="#23434E"/><text x="152" y="516" fill="#55D8D0" font-family="Inter,system-ui" font-size="35" font-weight="700">READ  ·  WIKILINKS + MARKDOWN</text><rect x="120" y="566" width="760" height="85" rx="16" fill="#3C372B"/><text x="152" y="622" fill="#F7B955" font-family="Inter,system-ui" font-size="35" font-weight="700">WRITE  ·  MARKDOWN</text>
+<text x="120" y="838" fill="#9EB0C0" font-family="Inter,system-ui" font-size="29">Python + TypeScript tests</text><text x="120" y="882" fill="#9EB0C0" font-family="Inter,system-ui" font-size="29">Reviewer verified the live bundle viewer</text>
+</svg>

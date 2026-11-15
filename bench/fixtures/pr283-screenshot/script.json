@@ -1,0 +1,29 @@
+{
+  "wordsPerMinute": 145,
+  "leadInSec": 0.5,
+  "lines": [
+    {"id":"l1","panelId":"p1","kind":"scene","text":"This PR lets you steer an agent mid-turn.","cue":"Open directly on the real GitHub PR screenshot; highlight its title on 'steer'.","pauseAfterSec":0.2},
+    {"id":"l2","panelId":"p1","kind":"scene","text":"But when does the model actually see your correction?","cue":"Push into the PR description's next-tool-result promise on 'when'.","pauseAfterSec":0.3},
+    {"id":"l3","panelId":"p2","kind":"transition","text":"Send: only cities by the sea, while a tool runs.","cue":"Enter chat with speaker lower-right; send the cyan correction bubble and clear the composer on 'Send'; tool stays running.","pauseAfterSec":0.2},
+    {"id":"l4","panelId":"p2","kind":"scene","text":"The UI shows queued. That does not mean seen.","cue":"Reveal amber queued status on 'queued'; keep the model node dim on 'seen'.","pauseAfterSec":0.3},
+    {"id":"l5","panelId":"p3","kind":"transition","text":"Previously, Monty's ask handler waited behind the current turn.","cue":"Cut to split-screen; show real base-version ask decorator with MidTurn.ENQUEUE highlighted on 'waited'.","pauseAfterSec":0.2},
+    {"id":"l6","panelId":"p3","kind":"scene","text":"Now ACCEPT lets it join the open turn.","cue":"Replace before with real current ask excerpt; highlight MidTurn.ACCEPT on 'ACCEPT'.","pauseAfterSec":0.2},
+    {"id":"l7","panelId":"p3","kind":"scene","text":"The joined handler calls steer and returns immediately.","cue":"Highlight ctx.joined_turn on 'joined', runner.steer on 'steer', then the empty TextReply return on 'immediately'; original tool lane continues.","pauseAfterSec":0.2},
+    {"id":"l8","panelId":"p3","kind":"scene","text":"When idle, that same handler starts normal chat.","cue":"Highlight the normal _handle_chat_turn path on 'idle'.","pauseAfterSec":0.2},
+    {"id":"l9","panelId":"p4","kind":"transition","text":"But received text and steering text can differ.","cue":"Return speaker to corner; separate cyan original input and violet steering payload cards on 'differ'.","pauseAfterSec":0.2},
+    {"id":"l10","panelId":"p4","kind":"scene","text":"Your handler could call Haiku to enrich the message first.","cue":"Route one payload copy through a dashed optional Haiku node on 'Haiku', retaining the original cyan copy in the UI.","pauseAfterSec":0.2},
+    {"id":"l11","panelId":"p4","kind":"scene","text":"That's custom logic, not built in.","cue":"Emphasize the custom-handler-logic label on 'custom'; never show invented executable enrichment code.","pauseAfterSec":0.2},
+    {"id":"l12","panelId":"p4","kind":"scene","text":"Only calling steer queues that enriched text.","cue":"Move the violet enriched payload into runner.steer and reveal its queued token on 'queues', not before.","pauseAfterSec":0.2},
+    {"id":"l13","panelId":"p4","kind":"scene","text":"The UI keeps original input separate from steeredText.","cue":"Show real SteeringEntry input and steeredText fields on 'separate', alongside the two differently colored payloads.","pauseAfterSec":0.3},
+    {"id":"l14","panelId":"p5","kind":"transition","text":"The next outermost tool result to resolve claims everything queued, in order.","cue":"Go full-frame; on 'resolve', complete the already-running outer tool; on 'claims', batch two queued tokens in arrival order through claim_steering and clear the queue once.","pauseAfterSec":0.2},
+    {"id":"l15","panelId":"p5","kind":"scene","text":"Even a tool already running can carry it.","cue":"Emphasize that the tool started before steering arrived on 'already'.","pauseAfterSec":0.2},
+    {"id":"l16","panelId":"p5","kind":"scene","text":"The adapter appends an XML block to its model-facing result.","cue":"Show real claim/append code and attach the violet steering_messages tail on 'appends'; keep original tool output distinct. Label SDK adapters automatic and Monty's custom loop explicit.","pauseAfterSec":0.2},
+    {"id":"l17","panelId":"p5","kind":"scene","text":"The model sees it on its next request, not mid-generation.","cue":"Deliver combined packet into a new model request and light the model on 'request'; no change to the prior generation.","pauseAfterSec":0.2},
+    {"id":"l18","panelId":"p5","kind":"scene","text":"Claimed means attached, not proof the model read it.","cue":"Separate claimed tick from model-request tick on 'attached'; show caveat that an SDK can stop without another request on 'proof'.","pauseAfterSec":0.3},
+    {"id":"l19","panelId":"p6","kind":"transition","text":"In Code Mode, nested host calls keep their typed results.","cue":"Return corner camera; show nested run_travel_code diagram and shield host-call data on 'typed'.","pauseAfterSec":0.2},
+    {"id":"l20","panelId":"p6","kind":"scene","text":"Steering waits for the outer result that reaches the model.","cue":"Show inner claim returning None with queue unchanged on 'waits'; route steering only onto the outer result on 'outer'.","pauseAfterSec":0.3},
+    {"id":"l21","panelId":"p7","kind":"transition","text":"If the turn ends first, queued steering is dropped.","cue":"Cut to split-screen; reveal coral steering_dropped immediately before turn_end on 'dropped'.","pauseAfterSec":0.2},
+    {"id":"l22","panelId":"p7","kind":"scene","text":"It never reached the model. The next turn starts clean.","cue":"Show never-reached notice on 'never'; open an empty next-turn queue on 'clean'.","pauseAfterSec":0.2},
+    {"id":"l23","panelId":"p7","kind":"scene","text":"The UI offers Send again.","cue":"Reveal Send again button on 'again'; hold final queued-to-claimed-or-dropped summary without automatically resending.","pauseAfterSec":1.4}
+  ]
+}

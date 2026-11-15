@@ -136,6 +136,29 @@ async def _wait_until_serving(url: str, sandbox: Any, timeout: float = 180) -> N
             await asyncio.sleep(1)
 
 
+class SummaryRequest(BaseModel):
+    sandbox_id: str
+    session_dir: str
+
+
+@activity.defn
+async def project_summary(request: SummaryRequest) -> str:
+    """A compact summary of the project files (scripts/summary.ts), sent with each director turn."""
+    import modal
+
+    sandbox = await modal.Sandbox.from_id.aio(request.sandbox_id)
+    process = await sandbox.exec.aio(
+        f"{STUDIO_ROOT}/node_modules/.bin/tsx", f"{STUDIO_ROOT}/scripts/summary.ts", ".", workdir=request.session_dir, timeout=60
+    )
+    code = await process.wait.aio()
+    out = (await process.stdout.read.aio()).strip()
+    if code != 0 or not out:
+        # The turn still runs; the director reads the files itself.
+        err = (await process.stderr.read.aio()).strip()
+        return f"(The project summary is unavailable this turn: {err[-300:] or f'exit {code}'}. Read the files you need.)"
+    return out[:20000]
+
+
 @activity.defn
 async def stop_session_sandbox(sandbox_id: str) -> None:
     """Stop the sandbox. The session's files stay on the volume."""

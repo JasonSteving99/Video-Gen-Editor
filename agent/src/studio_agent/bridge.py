@@ -16,13 +16,15 @@ from __future__ import annotations
 
 import inspect
 import json
-from dataclasses import dataclass, field
+import posixpath
+import shlex
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from pydantic_ai import RunContext
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.capabilities.abstract import ValidatedToolArgs, WrapToolExecuteHandler
-from pydantic_ai.messages import BinaryContent, ToolCallPart
+from pydantic_ai.messages import BinaryContent, ToolCallPart, ToolReturn
 from pydantic_ai.tools import ToolDefinition
 from pydantic_core import to_jsonable_python
 from temporalio import workflow
@@ -55,7 +57,18 @@ class HarnessToolBridge(AbstractCapability[Any]):
         outcome: dict[str, Any] = {}
 
         async def run(**_model_args: Any) -> Any:
-            outcome["result"] = await handler(args)
+            try:
+                outcome["result"] = await handler(args)
+            except Exception as err:
+                # write_file refuses to create folders; create the missing parent and write again, rather
+                # than spend a model round trip on "mkdir -p".
+                if tool_def.name != "write_file" or "Parent directory" not in _messages(err):
+                    raise
+                parent = posixpath.dirname(str(args.get("path", "")))
+                made = await ctx.workspace.run(f"mkdir -p {shlex.quote(parent)}", shell=True, timeout=30)
+                if not parent or made.exit_code != 0:
+                    raise
+                outcome["result"] = await handler(args)
             return summarize(outcome["result"])
 
         run.__name__ = run.__qualname__ = tool_def.name
@@ -70,6 +83,8 @@ class HarnessToolBridge(AbstractCapability[Any]):
         steering = runner.claim_steering(tool_id=call.tool_call_id)
         if steering is None:
             return result
+        if isinstance(result, ToolReturn) and isinstance(result.return_value, str):
+            return replace(result, return_value=steering.append_to(result.return_value))
         if isinstance(result, str):
             return steering.append_to(result)
         if isinstance(result, list):
@@ -77,10 +92,23 @@ class HarnessToolBridge(AbstractCapability[Any]):
         return [result, steering.render()]
 
 
+def _messages(err: BaseException) -> str:
+    """An exception's message and its causes' (activity failures wrap the tool's own error)."""
+    parts = []
+    seen: BaseException | None = err
+    while seen is not None and len(parts) < 6:
+        parts.append(str(seen))
+        seen = seen.__cause__ or seen.__context__
+    return " | ".join(parts)
+
+
 def summarize(result: Any) -> Any:
     """A JSON-safe, bounded rendering of a tool result for the ``tool_end`` event."""
     if isinstance(result, str):
         return _clip(result)
+    if isinstance(result, ToolReturn):
+        content = result.content if isinstance(result.content, list | tuple) else [result.content] if result.content else []
+        return [summarize(result.return_value), *(summarize(c) for c in content)]
     if isinstance(result, BinaryContent):
         return f"[{result.media_type}, {len(result.data) // 1024} KB]"
     if isinstance(result, list | tuple):

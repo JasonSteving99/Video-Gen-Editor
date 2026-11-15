@@ -10,6 +10,9 @@ import modal
 
 from .config import REPO_ROOT, STUDIO_ROOT
 
+PILLOW_VERSION = "12.0.0"
+"""Must match agent/pyproject.toml's pin (test_image_for_model checks)."""
+
 # What Chrome Headless Shell (used by Remotion for stills and renders) needs on Debian.
 CHROME_DEPS = [
     "libnss3", "libdbus-1-3", "libatk1.0-0", "libatk-bridge2.0-0", "libcups2", "libdrm2",
@@ -41,6 +44,9 @@ def studio_image() -> modal.Image:
             "\"import {pipeline} from '@huggingface/transformers'; "
             "await pipeline('automatic-speech-recognition', 'onnx-community/whisper-base.en_timestamped', {dtype: 'q8'});\""
         )
+        # Pillow for image_for_model, pinned to the agent's version (agent/pyproject.toml) so every
+        # image the model sees is encoded identically wherever it's produced.
+        .pip_install(f"pillow=={PILLOW_VERSION}")
         # The studio runtime (server/), the player page it serves (index.html, src/), and the render scripts.
         .add_local_file(root / "tsconfig.json", f"{STUDIO_ROOT}/tsconfig.json", copy=True)
         .add_local_file(root / "vite.config.ts", f"{STUDIO_ROOT}/vite.config.ts", copy=True)
@@ -48,4 +54,5 @@ def studio_image() -> modal.Image:
         .add_local_dir(root / "src", f"{STUDIO_ROOT}/src", copy=True)
         .add_local_dir(root / "server", f"{STUDIO_ROOT}/server", copy=True)
         .add_local_dir(root / "scripts", f"{STUDIO_ROOT}/scripts", copy=True)
+        .add_local_file(root / "agent/src/studio_agent/image_for_model.py", f"{STUDIO_ROOT}/tools/image_for_model.py", copy=True)
     )

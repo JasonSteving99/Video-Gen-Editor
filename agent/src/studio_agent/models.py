@@ -23,6 +23,18 @@ ModelChoice = Literal[
 
 DEFAULT_MODEL: ModelChoice = "openai:gpt-6.1-sol"
 
+ReviewModelChoice = Literal[
+    "openai:gpt-6.1-terra",
+    "openai:gpt-6-luna",
+    "openai:gpt-6.1-sol",
+    "anthropic:claude-sonnet-5-5",
+    "anthropic:claude-haiku-5-5",
+]
+"""Vision models for review_frames' reviewer subagents. Per 1M tokens (genai-prices, Nov 2026): terra $2 in /
+$7.50 out, half of sol ($4 / $15); luna is $0.20 / $0.75 but weaker at visual judgment."""
+
+DEFAULT_REVIEW_MODEL: ReviewModelChoice = "openai:gpt-6.1-terra"
+
 # The API key each provider needs on the worker.
 PROVIDER_KEYS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
 MODAL_KEYS = ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"]
@@ -35,7 +47,7 @@ def key_for(model: str) -> str | None:
 
 def unavailable_reason(model: str) -> str | None:
     """Why this worker can't run `model`, or None if it can."""
-    if model not in get_args(ModelChoice):
+    if model not in get_args(ModelChoice) + get_args(ReviewModelChoice):
         return f"{model!r} isn't one of the studio's models: {', '.join(get_args(ModelChoice))}"
     key = key_for(model)
     if key and not os.environ.get(key):

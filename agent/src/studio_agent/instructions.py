@@ -27,19 +27,30 @@ BODY = '# Storyboard Studio\n\nYou are the director and motion designer for a vi
 # Adaptations for the sandbox and this agent's tools (Coder's read_file, write_file, edit_file,
 # list_files, grep, and shell), applied to the ported text.
 _REPLACEMENTS = [
+    # Every phase's rules, not just the current one: the instructions stay identical across phase changes.
+    ("## Phase: {title}\n\n{rules}", "{phases}"),
     ("png` and read the PNG.", "png` and open the PNG with read_file, which shows you the image."),
     ('Tell the user to press "Approve storyboard" when it looks right.',
      'When it looks right, tell the user to approve the storyboard, which moves the project to the script.'),
     ('Tell them to press "Approve script" when it reads well.',
      'When it reads well, tell them to approve the script, which moves the project to the video.'),
-    ("Read the PNGs to see them.",
-     "To look at a frame, shrink it and open it with read_file, which shows you the image: "
-     "`ffmpeg -v error -y -i .render/frame-<n>.png -vf scale=960:-2 .render/frame-<n>.jpg`, "
-     "then read_file `.render/frame-<n>.jpg`. Shrink every frame before reading it; full-size PNGs are slow and costly."),
+    # The studio derives these from the script now (syncPanels).
+    ("\n- Keep each panel's durationSec and narration in storyboard.json consistent with the script.", ""),
+    # preview_frames and check_project replace rendering stills and reading PNGs (see TOOLS).
+    ("## Checking your work\n\nAlways look at your frames before telling the user a scene is ready:\n\n"
+     "  {studio}/node_modules/.bin/tsx {studio}/scripts/still.ts . <frame> [<frame> ...]\n\n"
+     "renders still PNGs of the whole timeline to .render/frame-<n>.png and prints each segment's frame range. "
+     "Read the PNGs to see them. Check several frames per scene: entry, middle, and end, plus the middle of each "
+     "transition. A red frame means a scene crashed or is missing; fix it. Batch frames into one call, since each "
+     "call bundles the project (about 10 to 20 seconds).\n\n",
+     "## Checking your work\n\nBefore telling the user a scene is ready, run check_project until it is clean, then "
+     "review_frames (see Studio tools below).\n\n"),
     ("Do not render the final MP4; the user starts renders from the app.",
      "Render the final MP4 only when the user asks: "
      "`{studio}/node_modules/.bin/tsx {studio}/scripts/render.ts .` writes it to renders/. "
      "Run it in the background (it can take minutes) and check on it."),
+    ("There is no public folder, so draw imagery inline as SVG or with CSS.",
+     "Draw imagery inline as SVG or with CSS, or import an image file (see Scene API)."),
 ]
 
 SANDBOX = """
@@ -70,23 +81,131 @@ This video explains code. {label} is cloned at {repo}/ (commit {head}).{pr}
 Read {notes} first: it says what was checked out{pr_notes}, and how to look at the change.
 - Ground the video in the real code. Read the relevant files and history before you plan panels, and
   build the story around what the code actually does: name real files, functions, and types.
-- Show real code, never invented examples. Copy short snippets into scenes (about 12 lines at most, large
-  monospace type, highlight the lines that matter, elide the rest with a comment) and keep them accurate.
-- For a change, explain the before and after: what was there, what changed, and why it matters.
+- Show real code, never invented examples, with CodePanel (see Scene API): import the file from {repo}/
+  with `?raw` and anchor the excerpt with {{symbol: ...}} or {{match: ...}} rather than line numbers, about
+  12 lines on screen at most, highlighting the lines each script line talks about. Never retype code
+  into a scene or lay it out by hand.
+- For a change, explain the before and after: what was there, what changed, and why it matters. The
+  checked-out files are the after; for the before, save the old version and import that:
+  `mkdir -p code && git -C {repo} show <merge-base>:path/to/file.ts > code/file.before.ts`, with the
+  merge-base commit {notes} gives (not origin/<base>, which already has the change once the PR is merged).
+- In storyboard frames (SVG key frames), sketch code as a few representative lines; the exact code
+  comes in the video phase, through CodePanel.
 - It is a partial clone (file contents download on demand): use rg, `git diff --stat`, `git log --oneline`,
   and targeted reads rather than commands that touch every file in history.
-- {repo}/ is reference material. Don't edit or commit in it, and don't import from it in scenes."""
+- {repo}/ is reference material. Don't edit or commit in it; scenes import its files only as `?raw`
+  text for a CodePanel."""
 
 
-def instructions(phase: Phase, repo: RepoInfo | None = None) -> str:
-    text = BODY
-    for old, new in _REPLACEMENTS:
-        assert old in text or any(old in rules for rules in PHASE_RULES.values()), old
+PHASES = """## Phases
+
+The project moves through three phases, and the user approves each step. The current phase is stated at
+the top of every message, in its <studio> block; work only on what that phase allows.
+
+""" + "\n".join(f"### {PHASE_TITLES[p]}\n\n{PHASE_RULES[p]}\n" for p in ("storyboard", "script", "video"))
+
+TOOLS = """## Studio tools
+
+Use these instead of building the same thing in the shell. Never write your own validation, timing, or
+measuring scripts, and don't read the studio's source: what you need is here and in the Scene API.
+
+- check_project(layout=True, segments=[...], cues=[...]): checks everything the studio reads, with the
+  studio's own code, in one call: storyboard and script schema, each cue's quoted word being in its line,
+  timeline references, every at() call in scenes/, CodePanel sources and their lines/anchors, a
+  type-check of the scenes; TIMING (total, each panel's duration and span against the storyboard,
+  line and word counts, each segment's frame range); and LAYOUT, measured in the rendered DOM without
+  images at every segment's first and last frame and every cue moment: text clipped or off the frame,
+  text spilling out of its box, text under the pip thumbnail, text on text, CodePanels that can't fit.
+  Each layout finding names the segment, cue, frame, element, pixels, and a fix.
+- review_frames(segments=[...], cues=[...], focus="..."): a visual review by reviewer subagents, one
+  per segment, in parallel. They see the frames, the panel, its cues, and the style, and return text
+  findings (does the animation show what the cue says on its word, readability, hierarchy, code
+  matching the narration). No images come back to you.
+- preview_frames(frames=[...], cues=["l3:cache"], segments=["s2"]): renders up to 12 moments into ONE
+  contact sheet and shows it to you. It is the expensive way to look: use it at most once or twice per
+  turn, for a subjective call the reviewers couldn't settle, never to find layout problems.
+- screenshot_url(url, out="assets/name.png", locate=["h1", "text=..."]): captures a public web page with
+  the studio's headless Chrome into a file for a scene, and returns its text, a small thumbnail, and the
+  box of each located element in the file's pixels.
+
+Building or changing scenes, in this order:
+1. Write every file the change needs in one response (several write_file calls at once). write_file
+   creates missing folders.
+2. check_project(), then fix every error and layout finding it reports. Repeat until it's clean.
+3. review_frames() once, for the segments you changed. Fix its high findings, and medium ones that are
+   quick, in one response (all the edits at once), then check_project() once more. That's the end of the loop: don't review
+   again unless you rebuilt a segment from scratch, and don't preview what the reviewers already passed.
+4. Only if a subjective question is left, preview_frames for those few moments.
+Each round trip costs the user a minute; batch independent edits and checks into one response.
+
+Images:
+- Every image sent to you is downscaled; the files stay full resolution. For detail (small text, code),
+  ask for a region: read_file("assets/pr.png", region=[x, y, w, h]) in the file's pixels.
+- Get positions from locate (and check_project's layout findings) and wording from returned text, not
+  by looking at images. Quote page text exactly as screenshot_url returned it.
+- Don't read_file an image you just captured: screenshot_url already returned what you need.
+- An image is replaced with a short note once a newer one from the same source arrives or the turn ends.
+  Note what you saw if you'll need it later."""
+
+SCENE_API = """## Scene API
+
+Everything a scene needs, so you don't have to read the studio's source:
+
+- A scene file: `import type {{SceneProps}} from '{studio}/src/runtime/types'; export default function
+  Name({{durationInFrames, startFrame, at}}: SceneProps)`. durationInFrames is its segment's length,
+  startFrame where that segment starts on the timeline, and at(lineId, word?) the frame, relative to the
+  scene's start, where a script word is spoken: at('l3', 'cache'), at('l3', 2) (the third word), or
+  at('l3') (the line's first word). It throws for unknown lines and words; check_project catches those.
+- Motion, `import {{useAppear, appear, progress, stagger, ease, easeInOut}} from '{studio}/src/runtime/motion'`:
+  useAppear(start, {{from: 'up' | 'down' | 'left' | 'right' | 'scale' | 'none', duration, distance,
+  exitAt}}) returns a style ({{opacity, transform}}) for an element entering at frame `start`;
+  appear(frame, start, options) is the same for a given frame; progress(frame, start, duration) is an
+  eased 0 to 1; stagger(base, i, step = 4) spaces out a group. Use these rather than writing a fade or
+  slide helper in each scene.
+- Code on screen, `import {{CodePanel}} from '{studio}/src/runtime/CodePanel'`: import the real file as
+  text and say which lines; the studio lays it out with syntax colors and the file's own line numbers,
+  so it can't drift from the source and you never position code by hand:
+    import source from '../repo/src/cache/store.ts?raw';
+    <CodePanel source={{source}} file="src/cache/store.ts" lines={{{{symbol: 'get'}}}}
+      highlights={{[{{lines: [15, 18], at: at('l4', 'cache')}}, {{lines: 41, at: at('l6')}}]}} />
+  lines takes anchors that follow the code (prefer them to line numbers): {{symbol: 'name'}} is that
+  definition (def, class, function, method) with its decorators and body, {{symbol: 'name', count: 8}}
+  its first 8 lines; {{match: 'text' or /regex/, before: 1, after: 4}} (or count) a stretch around the
+  first matching line (nth: 1 for the second); line numbers [a, b]; or a list of any of these, shown
+  with a ⋯ row between. check_project confirms every anchor resolves. Highlights use the file's own line
+  numbers, which the panel shows. A highlight lights its lines from `at` until the next highlight (or
+  `until`) and dims the rest. Don't set fontSize: the panel fits its font to its box (the largest size,
+  between minFontSize 16 and maxFontSize 34, at which every line fits without clipping), and
+  check_project reports a panel whose lines can't fit even at 16px; then show fewer or shorter lines or
+  give it a bigger box. Also: revealAt (lines appear one by one from that frame), theme 'dark' | 'light',
+  header (file path bar). It fills its box (AbsoluteFill), so put it in a sized container; about 12
+  lines and 80 columns read well in a box 1200px wide.
+- Images: `import shot from '../assets/pr.png'` and `<Img src={{shot}} />` from remotion.
+- {studio} is outside the project folder, and everything a scene needs from it is above: don't read its
+  source."""
+
+TURN_CONTEXT = """Each message starts with a <studio> block: the current phase and a summary of the project files
+(the storyboard's style and each panel's layout, visual, and motion; every script line with its id, start
+time, and cue; timeline segments; scenes; takes and their alignment; open comments; renders). Trust it
+rather than re-reading storyboard.json, script.json, media/takes.json, or comments.json at the start of a
+turn; read a file only when you need something the summary leaves out. Once script.json exists, the studio fills each scripted panel's
+durationSec and narration from it (and from the recorded takes); don't maintain them in storyboard.json."""
+
+
+def turn_context(phase: Phase, summary: str) -> str:
+    """The <studio> block that opens each message: the phase and the project's current state."""
+    return f"<studio>\nPhase: {PHASE_TITLES[phase]}\n\nProject state:\n{summary.strip()}\n</studio>\n\n"
+
+
+def instructions(repo: RepoInfo | None = None) -> str:
+    """The director's instructions. They don't depend on the phase or on per-turn state, so the provider
+    caches them (and everything after them) across phase changes; the phase rides on each message."""
+    text = BODY.replace("## Phase: {title}\n\n{rules}", "{phases}")
+    text = text.replace("{phases}", PHASES.replace("{", "{{").replace("}", "}}"))
+    for old, new in _REPLACEMENTS[1:]:
+        assert old in text, old
         text = text.replace(old, new)
-    rules = PHASE_RULES[phase]
-    for old, new in _REPLACEMENTS:
-        rules = rules.replace(old, new)
-    text = (text + SANDBOX).format(title=PHASE_TITLES[phase], rules=rules, studio=STUDIO_ROOT)
+    text = (text + SANDBOX + "\n\n" + TURN_CONTEXT + "\n\n" + TOOLS + "\n\n" + SCENE_API).format(studio=STUDIO_ROOT)
     if repo:
         text += CODEBASE.format(
             label=repo.label,

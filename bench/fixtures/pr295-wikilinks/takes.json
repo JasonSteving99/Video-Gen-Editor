@@ -1,0 +1,2404 @@
+[
+  {
+    "id": "take-dcb3db74",
+    "kind": "camera",
+    "file": "take-dcb3db74.mp4",
+    "durationSec": 107,
+    "source": "recording",
+    "hasAudio": true,
+    "width": 1920,
+    "height": 1080,
+    "label": "Whole script",
+    "scriptStartSec": 0,
+    "scriptEndSec": 106,
+    "panelIds": [
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6"
+    ],
+    "createdAt": "2026-11-14T17:46:40.015Z",
+    "alignment": {
+      "status": "done",
+      "matched": 0.945,
+      "lines": [
+        {
+          "id": "l1",
+          "text": "An OKF bundle can already list its concepts.",
+          "words": [
+            {
+              "start": 0.7,
+              "end": 0.82
+            },
+            {
+              "start": 0.82,
+              "end": 1.22
+            },
+            {
+              "start": 1.22,
+              "end": 1.58
+            },
+            {
+              "start": 1.58,
+              "end": 1.84
+            },
+            {
+              "start": 1.84,
+              "end": 2.24
+            },
+            {
+              "start": 2.24,
+              "end": 2.42
+            },
+            {
+              "start": 2.42,
+              "end": 3.04
+            },
+            {
+              "start": 3.04,
+              "end": 4.32
+            }
+          ]
+        },
+        {
+          "id": "l2",
+          "text": "But if its notes use wikilinks,",
+          "words": [
+            {
+              "start": 4.48,
+              "end": 4.72
+            },
+            {
+              "start": 4.72,
+              "end": 4.84
+            },
+            {
+              "start": 4.84,
+              "end": 5.08
+            },
+            {
+              "start": 5.08,
+              "end": 5.58
+            },
+            {
+              "start": 5.58,
+              "end": 5.78
+            },
+            {
+              "start": 5.78,
+              "end": 6.08
+            }
+          ]
+        },
+        {
+          "id": "l3",
+          "text": "the graph used to miss their relationships.",
+          "words": [
+            {
+              "start": 7.18,
+              "end": 7.44
+            },
+            {
+              "start": 7.44,
+              "end": 7.84
+            },
+            {
+              "start": 7.84,
+              "end": 8.08
+            },
+            {
+              "start": 8.08,
+              "end": 8.22
+            },
+            {
+              "start": 8.22,
+              "end": 8.46
+            },
+            {
+              "start": 8.46,
+              "end": 8.98
+            },
+            {
+              "start": 8.98,
+              "end": 9.7
+            }
+          ]
+        },
+        {
+          "id": "l4",
+          "text": "PR two ninety-five makes those links visible.",
+          "words": [
+            {
+              "start": 10.45,
+              "end": 10.65
+            },
+            {
+              "start": 10.65,
+              "end": 10.9
+            },
+            {
+              "start": 10.9,
+              "end": 11.5
+            },
+            {
+              "start": 11.5,
+              "end": 11.74
+            },
+            {
+              "start": 11.74,
+              "end": 11.96
+            },
+            {
+              "start": 11.96,
+              "end": 12.36
+            },
+            {
+              "start": 12.36,
+              "end": 13.08
+            }
+          ]
+        },
+        {
+          "id": "l5",
+          "text": "Previously, the reader found Markdown links, not wikilinks.",
+          "words": [
+            {
+              "start": 13.9,
+              "end": 14
+            },
+            {
+              "start": 14.18,
+              "end": 14.46
+            },
+            {
+              "start": 14.46,
+              "end": 14.98
+            },
+            {
+              "start": 14.98,
+              "end": 15.16
+            },
+            {
+              "start": 15.16,
+              "end": 15.64
+            },
+            {
+              "start": 15.64,
+              "end": 16.02
+            },
+            {
+              "start": 16.22,
+              "end": 16.5
+            },
+            {
+              "start": 16.5,
+              "end": 16.82
+            }
+          ]
+        },
+        {
+          "id": "l7",
+          "text": "In the test, coffee becomes an edge to prefs slash coffee.",
+          "words": [
+            {
+              "start": 17.7,
+              "end": 17.78
+            },
+            {
+              "start": 17.78,
+              "end": 17.94
+            },
+            {
+              "start": 17.94,
+              "end": 18.88
+            },
+            {
+              "start": 18.88,
+              "end": 19.86
+            },
+            {
+              "start": 19.86,
+              "end": 20.02
+            },
+            {
+              "start": 20.02,
+              "end": 20.28
+            },
+            {
+              "start": 20.28,
+              "end": 20.7
+            },
+            {
+              "start": 20.7,
+              "end": 21.22
+            },
+            {
+              "start": 21.22,
+              "end": 21.82
+            },
+            {
+              "start": 21.82,
+              "end": 22.04
+            },
+            {
+              "start": 22.24,
+              "end": 22.64
+            }
+          ]
+        },
+        {
+          "id": "l9",
+          "text": "Tea is dangling: its concept is missing.",
+          "words": [
+            {
+              "start": 23.001,
+              "end": 23.26
+            },
+            {
+              "start": 23.26,
+              "end": 23.46
+            },
+            {
+              "start": 23.46,
+              "end": 23.94
+            },
+            {
+              "start": 24.06,
+              "end": 24.48
+            },
+            {
+              "start": 24.48,
+              "end": 24.86
+            },
+            {
+              "start": 24.86,
+              "end": 25.12
+            },
+            {
+              "start": 25.2,
+              "end": 26
+            }
+          ]
+        },
+        {
+          "id": "l10",
+          "text": "Embeds, headings, and aliases are recognized too.",
+          "words": [
+            {
+              "start": 26.266,
+              "end": 26.74
+            },
+            {
+              "start": 26.74,
+              "end": 27.04
+            },
+            {
+              "start": 27.54,
+              "end": 27.54
+            },
+            {
+              "start": 27.54,
+              "end": 27.66
+            },
+            {
+              "start": 27.66,
+              "end": 27.84
+            },
+            {
+              "start": 27.84,
+              "end": 28.24
+            },
+            {
+              "start": 28.24,
+              "end": 29.1
+            }
+          ]
+        },
+        {
+          "id": "l11",
+          "text": "In TypeScript core, a new scanner finds bracket pairs.",
+          "words": [
+            {
+              "start": 29.54,
+              "end": 29.64
+            },
+            {
+              "start": 29.64,
+              "end": 30.04
+            },
+            {
+              "start": 30.04,
+              "end": 30.26
+            },
+            {
+              "start": 30.4,
+              "end": 30.5
+            },
+            {
+              "start": 30.5,
+              "end": 30.72
+            },
+            {
+              "start": 30.72,
+              "end": 31.42
+            },
+            {
+              "start": 31.42,
+              "end": 31.7
+            },
+            {
+              "start": 31.7,
+              "end": 32.02
+            },
+            {
+              "start": 32.02,
+              "end": 32.56
+            }
+          ]
+        },
+        {
+          "id": "l13",
+          "text": "It extracts the text inside those brackets.",
+          "words": [
+            {
+              "start": 32.7,
+              "end": 32.72
+            },
+            {
+              "start": 33.1,
+              "end": 33.3
+            },
+            {
+              "start": 33.3,
+              "end": 33.52
+            },
+            {
+              "start": 33.52,
+              "end": 33.78
+            },
+            {
+              "start": 33.78,
+              "end": 34.12
+            },
+            {
+              "start": 34.12,
+              "end": 34.4
+            },
+            {
+              "start": 34.4,
+              "end": 35.44
+            }
+          ]
+        },
+        {
+          "id": "l14",
+          "text": "Link targets combines those with ordinary Markdown targets.",
+          "words": [
+            {
+              "start": 35.56,
+              "end": 35.82
+            },
+            {
+              "start": 35.82,
+              "end": 36.34
+            },
+            {
+              "start": 36.34,
+              "end": 36.9
+            },
+            {
+              "start": 36.9,
+              "end": 37.12
+            },
+            {
+              "start": 37.12,
+              "end": 37.34
+            },
+            {
+              "start": 37.34,
+              "end": 37.6
+            },
+            {
+              "start": 37.82,
+              "end": 38.26
+            },
+            {
+              "start": 38.26,
+              "end": 38.94
+            }
+          ]
+        },
+        {
+          "id": "l15",
+          "text": "Fenced code is skipped; duplicates and self links are removed.",
+          "words": [
+            {
+              "start": 39.14,
+              "end": 39.6
+            },
+            {
+              "start": 39.6,
+              "end": 39.78
+            },
+            {
+              "start": 39.78,
+              "end": 40.04
+            },
+            {
+              "start": 40.04,
+              "end": 40.46
+            },
+            {
+              "start": 40.54,
+              "end": 41.16
+            },
+            {
+              "start": 41.16,
+              "end": 41.32
+            },
+            {
+              "start": 41.32,
+              "end": 41.5
+            },
+            {
+              "start": 41.5,
+              "end": 41.74
+            },
+            {
+              "start": 41.74,
+              "end": 41.98
+            },
+            {
+              "start": 41.98,
+              "end": 42.84
+            }
+          ]
+        },
+        {
+          "id": "l16",
+          "text": "Next, the reader resolves the target.",
+          "words": [
+            {
+              "start": 43.3,
+              "end": 43.6
+            },
+            {
+              "start": 43.72,
+              "end": 43.94
+            },
+            {
+              "start": 43.94,
+              "end": 44.44
+            },
+            {
+              "start": 44.44,
+              "end": 44.82
+            },
+            {
+              "start": 44.8,
+              "end": 44.98
+            },
+            {
+              "start": 44.98,
+              "end": 45
+            }
+          ]
+        },
+        {
+          "id": "l17",
+          "text": "Wikilink paths start at the bundle root.",
+          "words": [
+            {
+              "start": 46.3,
+              "end": 46.52
+            },
+            {
+              "start": 46.84,
+              "end": 47.3
+            },
+            {
+              "start": 47.3,
+              "end": 47.46
+            },
+            {
+              "start": 47.46,
+              "end": 47.54
+            },
+            {
+              "start": 47.54,
+              "end": 47.7
+            },
+            {
+              "start": 47.7,
+              "end": 48
+            },
+            {
+              "start": 48,
+              "end": 48.592
+            }
+          ]
+        },
+        {
+          "id": "l18",
+          "text": "Headings and aliases are stripped, and the extension is optional.",
+          "words": [
+            {
+              "start": 49.22,
+              "end": 49.52
+            },
+            {
+              "start": 49.52,
+              "end": 49.84
+            },
+            {
+              "start": 49.84,
+              "end": 50.18
+            },
+            {
+              "start": 50.18,
+              "end": 50.46
+            },
+            {
+              "start": 50.46,
+              "end": 51
+            },
+            {
+              "start": 51,
+              "end": 51.1
+            },
+            {
+              "start": 51.1,
+              "end": 51.42
+            },
+            {
+              "start": 51.42,
+              "end": 51.68
+            },
+            {
+              "start": 51.68,
+              "end": 51.96
+            },
+            {
+              "start": 51.96,
+              "end": 52
+            }
+          ]
+        },
+        {
+          "id": "l19",
+          "text": "An exact concept ID wins over a matching path ending.",
+          "words": [
+            {
+              "start": 53.68,
+              "end": 53.88
+            },
+            {
+              "start": 53.88,
+              "end": 54.48
+            },
+            {
+              "start": 54.48,
+              "end": 54.72
+            },
+            {
+              "start": 54.72,
+              "end": 55.22
+            },
+            {
+              "start": 55.22,
+              "end": 55.66
+            },
+            {
+              "start": 55.66,
+              "end": 55.8
+            },
+            {
+              "start": 55.8,
+              "end": 56.06
+            },
+            {
+              "start": 56.06,
+              "end": 56.4
+            },
+            {
+              "start": 56.4,
+              "end": 56.74
+            },
+            {
+              "start": 56.74,
+              "end": 57
+            }
+          ]
+        },
+        {
+          "id": "l21",
+          "text": "Otherwise a unique ending works: ana resolves to people slash ana.",
+          "words": [
+            {
+              "start": 57.98,
+              "end": 58.3
+            },
+            {
+              "start": 58.38,
+              "end": 58.6
+            },
+            {
+              "start": 58.6,
+              "end": 58.8
+            },
+            {
+              "start": 58.8,
+              "end": 59
+            },
+            {
+              "start": 59.1,
+              "end": 60.02
+            },
+            {
+              "start": 60.32,
+              "end": 60.66
+            },
+            {
+              "start": 60.66,
+              "end": 61
+            },
+            {
+              "start": 61,
+              "end": 61.22
+            },
+            {
+              "start": 61.22,
+              "end": 61.62
+            },
+            {
+              "start": 61.62,
+              "end": 61.82
+            },
+            {
+              "start": 61.82,
+              "end": 62
+            }
+          ]
+        },
+        {
+          "id": "l22",
+          "text": "But notes matches both work slash notes and home slash notes.",
+          "words": [
+            {
+              "start": 63.18,
+              "end": 63.4
+            },
+            {
+              "start": 63.4,
+              "end": 64.06
+            },
+            {
+              "start": 64.06,
+              "end": 64.38
+            },
+            {
+              "start": 64.74,
+              "end": 64.96
+            },
+            {
+              "start": 64.96,
+              "end": 65.12
+            },
+            {
+              "start": 65.12,
+              "end": 65.44
+            },
+            {
+              "start": 65.44,
+              "end": 65.76
+            },
+            {
+              "start": 65.88,
+              "end": 66.06
+            },
+            {
+              "start": 66.06,
+              "end": 66.24
+            },
+            {
+              "start": 66.24,
+              "end": 66.58
+            },
+            {
+              "start": 66.58,
+              "end": 67.16
+            }
+          ]
+        },
+        {
+          "id": "l23",
+          "text": "So it stays notes, which is dangling in this case.",
+          "words": [
+            {
+              "start": 67.34,
+              "end": 67.42
+            },
+            {
+              "start": 67.42,
+              "end": 67.64
+            },
+            {
+              "start": 67.64,
+              "end": 68.02
+            },
+            {
+              "start": 68.02,
+              "end": 68.54
+            },
+            {
+              "start": 68.7,
+              "end": 68.86
+            },
+            {
+              "start": 68.86,
+              "end": 69.14
+            },
+            {
+              "start": 69.14,
+              "end": 69.5
+            },
+            {
+              "start": 69.5,
+              "end": 69.62
+            },
+            {
+              "start": 69.62,
+              "end": 69.84
+            },
+            {
+              "start": 69.84,
+              "end": 70.24
+            }
+          ]
+        },
+        {
+          "id": "l24",
+          "text": "After the walk, the graph builder indexes concept IDs",
+          "words": [
+            {
+              "start": 71.8,
+              "end": 71.98
+            },
+            {
+              "start": 71.98,
+              "end": 72.22
+            },
+            {
+              "start": 72.22,
+              "end": 72.86
+            },
+            {
+              "start": 72.86,
+              "end": 73.08
+            },
+            {
+              "start": 73.08,
+              "end": 73.52
+            },
+            {
+              "start": 73.52,
+              "end": 74.24
+            },
+            {
+              "start": 74.24,
+              "end": 74.76
+            },
+            {
+              "start": 74.76,
+              "end": 75.26
+            },
+            {
+              "start": 75.26,
+              "end": 75.76
+            }
+          ]
+        },
+        {
+          "id": "l26",
+          "text": "by path ending, once for the whole graph.",
+          "words": [
+            {
+              "start": 76.3,
+              "end": 76.54
+            },
+            {
+              "start": 76.54,
+              "end": 76.971
+            },
+            {
+              "start": 76.971,
+              "end": 77.76
+            },
+            {
+              "start": 77.76,
+              "end": 78.04
+            },
+            {
+              "start": 78.04,
+              "end": 78.14
+            },
+            {
+              "start": 78.14,
+              "end": 78.24
+            },
+            {
+              "start": 78.24,
+              "end": 78.48
+            },
+            {
+              "start": 78.48,
+              "end": 79.14
+            }
+          ]
+        },
+        {
+          "id": "l27",
+          "text": "Then it resolves each body and creates OKF link records.",
+          "words": [
+            {
+              "start": 79.72,
+              "end": 79.98
+            },
+            {
+              "start": 79.98,
+              "end": 80.2
+            },
+            {
+              "start": 80.2,
+              "end": 80.58
+            },
+            {
+              "start": 80.58,
+              "end": 80.94
+            },
+            {
+              "start": 80.94,
+              "end": 81.18
+            },
+            {
+              "start": 81.18,
+              "end": 81.46
+            },
+            {
+              "start": 81.46,
+              "end": 81.8
+            },
+            {
+              "start": 81.8,
+              "end": 82.24
+            },
+            {
+              "start": 82.24,
+              "end": 82.58
+            },
+            {
+              "start": 82.58,
+              "end": 83.06
+            }
+          ]
+        },
+        {
+          "id": "l28",
+          "text": "Targets absent from the known set are marked dangling.",
+          "words": [
+            {
+              "start": 84.1,
+              "end": 84.56
+            },
+            {
+              "start": 84.56,
+              "end": 85.04
+            },
+            {
+              "start": 85.04,
+              "end": 85.18
+            },
+            {
+              "start": 85.18,
+              "end": 85.32
+            },
+            {
+              "start": 85.32,
+              "end": 85.62
+            },
+            {
+              "start": 85.62,
+              "end": 85.9
+            },
+            {
+              "start": 85.9,
+              "end": 86.1
+            },
+            {
+              "start": 86.1,
+              "end": 86.52
+            },
+            {
+              "start": 86.52,
+              "end": 87.44
+            }
+          ]
+        },
+        {
+          "id": "l29",
+          "text": "The TypeScript worker follows the same flow.",
+          "words": [
+            {
+              "start": 87.82,
+              "end": 88.04
+            },
+            {
+              "start": 88.04,
+              "end": 88.48
+            },
+            {
+              "start": 88.48,
+              "end": 89.14
+            },
+            {
+              "start": 89.14,
+              "end": 89.44
+            },
+            {
+              "start": 89.44,
+              "end": 89.6
+            },
+            {
+              "start": 89.6,
+              "end": 89.8
+            },
+            {
+              "start": 89.8,
+              "end": 91
+            }
+          ]
+        },
+        {
+          "id": "l30",
+          "text": "This read-side change is on without a new option.",
+          "words": [
+            {
+              "start": 91.4,
+              "end": 91.66
+            },
+            {
+              "start": 91.66,
+              "end": 91.9
+            },
+            {
+              "start": 92.08,
+              "end": 92.58
+            },
+            {
+              "start": 92.58,
+              "end": 92.88
+            },
+            {
+              "start": 92.88,
+              "end": 93.24
+            },
+            {
+              "start": 93.24,
+              "end": 93.48
+            },
+            {
+              "start": 93.48,
+              "end": 93.58
+            },
+            {
+              "start": 93.58,
+              "end": 93.9
+            },
+            {
+              "start": 93.9,
+              "end": 94.74
+            }
+          ]
+        },
+        {
+          "id": "l32",
+          "text": "Agents are still told to write Markdown links.",
+          "words": [
+            {
+              "start": 95.14,
+              "end": 95.36
+            },
+            {
+              "start": 95.36,
+              "end": 95.6
+            },
+            {
+              "start": 95.6,
+              "end": 95.86
+            },
+            {
+              "start": 95.86,
+              "end": 96.08
+            },
+            {
+              "start": 96.08,
+              "end": 96.26
+            },
+            {
+              "start": 96.26,
+              "end": 96.44
+            },
+            {
+              "start": 96.44,
+              "end": 96.94
+            },
+            {
+              "start": 96.94,
+              "end": 98
+            }
+          ]
+        },
+        {
+          "id": "l33",
+          "text": "Both implementations have tests, and a reviewer verified",
+          "words": [
+            {
+              "start": 98.4,
+              "end": 99.04
+            },
+            {
+              "start": 99.04,
+              "end": 99.62
+            },
+            {
+              "start": 99.62,
+              "end": 99.84
+            },
+            {
+              "start": 99.84,
+              "end": 100.36
+            },
+            {
+              "start": 100.36,
+              "end": 100.56
+            },
+            {
+              "start": 100.56,
+              "end": 100.84
+            },
+            {
+              "start": 100.84,
+              "end": 101.4
+            },
+            {
+              "start": 101.4,
+              "end": 101.9
+            }
+          ]
+        },
+        {
+          "id": "l34",
+          "text": "wikilinks in the bundle viewer in a live example.",
+          "words": [
+            {
+              "start": 102.32,
+              "end": 102.86
+            },
+            {
+              "start": 102.86,
+              "end": 102.96
+            },
+            {
+              "start": 102.96,
+              "end": 103.08
+            },
+            {
+              "start": 103.08,
+              "end": 103.5
+            },
+            {
+              "start": 103.5,
+              "end": 103.82
+            },
+            {
+              "start": 103.82,
+              "end": 103.9
+            },
+            {
+              "start": 103.9,
+              "end": 104.04
+            },
+            {
+              "start": 104.04,
+              "end": 104.38
+            },
+            {
+              "start": 104.38,
+              "end": 105.88
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "take-b1177862",
+    "kind": "camera",
+    "file": "take-b1177862.mp4",
+    "durationSec": 98.93,
+    "source": "recording",
+    "hasAudio": true,
+    "width": 1920,
+    "height": 1080,
+    "label": "Whole script",
+    "scriptStartSec": 0,
+    "scriptEndSec": 106,
+    "panelIds": [
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6"
+    ],
+    "lineMarks": [
+      {
+        "id": "l1",
+        "at": 0
+      },
+      {
+        "id": "l2",
+        "at": 3.657
+      },
+      {
+        "id": "l3",
+        "at": 5.932
+      },
+      {
+        "id": "l4",
+        "at": 8.251
+      },
+      {
+        "id": "l5",
+        "at": 11.647
+      },
+      {
+        "id": "l7",
+        "at": 15.323
+      },
+      {
+        "id": "l9",
+        "at": 19.646
+      },
+      {
+        "id": "l10",
+        "at": 22.785
+      },
+      {
+        "id": "l11",
+        "at": 26.842
+      },
+      {
+        "id": "l13",
+        "at": 30.806
+      },
+      {
+        "id": "l14",
+        "at": 33.696
+      },
+      {
+        "id": "l15",
+        "at": 37.317
+      },
+      {
+        "id": "l16",
+        "at": 41.092
+      },
+      {
+        "id": "l17",
+        "at": 43.584
+      },
+      {
+        "id": "l18",
+        "at": 46.142
+      },
+      {
+        "id": "l19",
+        "at": 50.174
+      },
+      {
+        "id": "l21",
+        "at": 54.371
+      },
+      {
+        "id": "l22",
+        "at": 58.773
+      },
+      {
+        "id": "l23",
+        "at": 64.264
+      },
+      {
+        "id": "l24",
+        "at": 67.74
+      },
+      {
+        "id": "l26",
+        "at": 72.232
+      },
+      {
+        "id": "l27",
+        "at": 75.41
+      },
+      {
+        "id": "l28",
+        "at": 79.364
+      },
+      {
+        "id": "l29",
+        "at": 82.945
+      },
+      {
+        "id": "l30",
+        "at": 85.849
+      },
+      {
+        "id": "l32",
+        "at": 89.313
+      },
+      {
+        "id": "l33",
+        "at": 92.081
+      },
+      {
+        "id": "l34",
+        "at": 95.401
+      }
+    ],
+    "createdAt": "2026-11-14T23:27:50.129Z",
+    "alignment": {
+      "status": "done",
+      "matched": 0.966,
+      "lines": [
+        {
+          "id": "l1",
+          "text": "An OKF bundle can already list its concepts.",
+          "words": [
+            {
+              "start": 0.68,
+              "end": 0.84
+            },
+            {
+              "start": 0.84,
+              "end": 1.24
+            },
+            {
+              "start": 1.24,
+              "end": 1.64
+            },
+            {
+              "start": 1.64,
+              "end": 1.94
+            },
+            {
+              "start": 1.94,
+              "end": 2.38
+            },
+            {
+              "start": 2.38,
+              "end": 2.54
+            },
+            {
+              "start": 2.54,
+              "end": 2.94
+            },
+            {
+              "start": 2.94,
+              "end": 3.68
+            }
+          ]
+        },
+        {
+          "id": "l2",
+          "text": "But if its notes use wikilinks,",
+          "words": [
+            {
+              "start": 3.96,
+              "end": 4.34
+            },
+            {
+              "start": 4.34,
+              "end": 4.48
+            },
+            {
+              "start": 4.48,
+              "end": 4.7
+            },
+            {
+              "start": 4.7,
+              "end": 5.14
+            },
+            {
+              "start": 5.14,
+              "end": 5.28
+            },
+            {
+              "start": 5.28,
+              "end": 5.6
+            }
+          ]
+        },
+        {
+          "id": "l3",
+          "text": "the graph used to miss their relationships.",
+          "words": [
+            {
+              "start": 6.6,
+              "end": 6.86
+            },
+            {
+              "start": 6.86,
+              "end": 7.08
+            },
+            {
+              "start": 7.3,
+              "end": 7.42
+            },
+            {
+              "start": 7.42,
+              "end": 7.54
+            },
+            {
+              "start": 7.54,
+              "end": 7.74
+            },
+            {
+              "start": 7.74,
+              "end": 8.12
+            },
+            {
+              "start": 8.12,
+              "end": 8.76
+            }
+          ]
+        },
+        {
+          "id": "l4",
+          "text": "PR two ninety-five makes those links visible.",
+          "words": [
+            {
+              "start": 9.37,
+              "end": 9.57
+            },
+            {
+              "start": 9.57,
+              "end": 9.82
+            },
+            {
+              "start": 9.82,
+              "end": 10.42
+            },
+            {
+              "start": 10.42,
+              "end": 10.6
+            },
+            {
+              "start": 10.6,
+              "end": 10.78
+            },
+            {
+              "start": 10.78,
+              "end": 11.16
+            },
+            {
+              "start": 11.16,
+              "end": 11.76
+            }
+          ]
+        },
+        {
+          "id": "l5",
+          "text": "Previously, the reader found Markdown links, not wikilinks.",
+          "words": [
+            {
+              "start": 12.6,
+              "end": 12.72
+            },
+            {
+              "start": 12.9,
+              "end": 13.08
+            },
+            {
+              "start": 13.08,
+              "end": 13.42
+            },
+            {
+              "start": 13.42,
+              "end": 13.66
+            },
+            {
+              "start": 13.66,
+              "end": 14.06
+            },
+            {
+              "start": 14.06,
+              "end": 14.42
+            },
+            {
+              "start": 14.58,
+              "end": 14.88
+            },
+            {
+              "start": 14.88,
+              "end": 15.16
+            }
+          ]
+        },
+        {
+          "id": "l7",
+          "text": "In the test, coffee becomes an edge to prefs slash coffee.",
+          "words": [
+            {
+              "start": 16,
+              "end": 16.1
+            },
+            {
+              "start": 16.1,
+              "end": 16.28
+            },
+            {
+              "start": 16.28,
+              "end": 16.7
+            },
+            {
+              "start": 16.9,
+              "end": 17.56
+            },
+            {
+              "start": 17.56,
+              "end": 17.82
+            },
+            {
+              "start": 17.82,
+              "end": 18.06
+            },
+            {
+              "start": 18.06,
+              "end": 18.38
+            },
+            {
+              "start": 18.38,
+              "end": 18.66
+            },
+            {
+              "start": 18.66,
+              "end": 19.12
+            },
+            {
+              "start": 19.12,
+              "end": 19.5
+            },
+            {
+              "start": 19.5,
+              "end": 19.96
+            }
+          ]
+        },
+        {
+          "id": "l9",
+          "text": "Tea is dangling: its concept is missing.",
+          "words": [
+            {
+              "start": 20.501,
+              "end": 20.76
+            },
+            {
+              "start": 20.76,
+              "end": 21.02
+            },
+            {
+              "start": 21.02,
+              "end": 21.6
+            },
+            {
+              "start": 21.84,
+              "end": 22.16
+            },
+            {
+              "start": 22.16,
+              "end": 22.38
+            },
+            {
+              "start": 22.38,
+              "end": 22.64
+            },
+            {
+              "start": 22.64,
+              "end": 23.58
+            }
+          ]
+        },
+        {
+          "id": "l10",
+          "text": "Embeds, headings, and aliases are recognized too.",
+          "words": [
+            {
+              "start": 24.026,
+              "end": 24.5
+            },
+            {
+              "start": 24.5,
+              "end": 25
+            },
+            {
+              "start": 25.12,
+              "end": 25.36
+            },
+            {
+              "start": 25.36,
+              "end": 25.92
+            },
+            {
+              "start": 25.92,
+              "end": 26.28
+            },
+            {
+              "start": 26.28,
+              "end": 26.72
+            },
+            {
+              "start": 26.72,
+              "end": 27.38
+            }
+          ]
+        },
+        {
+          "id": "l11",
+          "text": "In TypeScript core, a new scanner finds bracket pairs.",
+          "words": [
+            {
+              "start": 27.7,
+              "end": 27.84
+            },
+            {
+              "start": 27.84,
+              "end": 28.4
+            },
+            {
+              "start": 28.4,
+              "end": 28.88
+            },
+            {
+              "start": 29.02,
+              "end": 29.18
+            },
+            {
+              "start": 29.18,
+              "end": 29.48
+            },
+            {
+              "start": 29.48,
+              "end": 30.06
+            },
+            {
+              "start": 30.06,
+              "end": 30.42
+            },
+            {
+              "start": 30.42,
+              "end": 30.76
+            },
+            {
+              "start": 30.76,
+              "end": 31.3
+            }
+          ]
+        },
+        {
+          "id": "l13",
+          "text": "It extracts the text inside those brackets.",
+          "words": [
+            {
+              "start": 31.52,
+              "end": 31.78
+            },
+            {
+              "start": 31.78,
+              "end": 32.12
+            },
+            {
+              "start": 32.12,
+              "end": 32.32
+            },
+            {
+              "start": 32.32,
+              "end": 32.96
+            },
+            {
+              "start": 32.96,
+              "end": 33.32
+            },
+            {
+              "start": 33.32,
+              "end": 33.68
+            },
+            {
+              "start": 33.68,
+              "end": 34.4
+            }
+          ]
+        },
+        {
+          "id": "l14",
+          "text": "Link targets combines those with ordinary Markdown targets.",
+          "words": [
+            {
+              "start": 34.62,
+              "end": 34.84
+            },
+            {
+              "start": 34.84,
+              "end": 35.3
+            },
+            {
+              "start": 35.3,
+              "end": 35.76
+            },
+            {
+              "start": 35.76,
+              "end": 35.96
+            },
+            {
+              "start": 35.96,
+              "end": 36.26
+            },
+            {
+              "start": 36.26,
+              "end": 36.62
+            },
+            {
+              "start": 36.62,
+              "end": 37.1
+            },
+            {
+              "start": 37.1,
+              "end": 37.8
+            }
+          ]
+        },
+        {
+          "id": "l15",
+          "text": "Fenced code is skipped; duplicates and self links are removed.",
+          "words": [
+            {
+              "start": 38.02,
+              "end": 38.44
+            },
+            {
+              "start": 38.44,
+              "end": 38.66
+            },
+            {
+              "start": 38.66,
+              "end": 38.9
+            },
+            {
+              "start": 38.9,
+              "end": 39.4
+            },
+            {
+              "start": 39.62,
+              "end": 40.14
+            },
+            {
+              "start": 40.14,
+              "end": 40.34
+            },
+            {
+              "start": 40.34,
+              "end": 40.5
+            },
+            {
+              "start": 40.5,
+              "end": 40.78
+            },
+            {
+              "start": 40.78,
+              "end": 41.06
+            },
+            {
+              "start": 41.06,
+              "end": 41.7
+            }
+          ]
+        },
+        {
+          "id": "l16",
+          "text": "Next, the reader resolves the target.",
+          "words": [
+            {
+              "start": 41.98,
+              "end": 42.14
+            },
+            {
+              "start": 42.46,
+              "end": 42.6
+            },
+            {
+              "start": 42.6,
+              "end": 42.96
+            },
+            {
+              "start": 42.96,
+              "end": 43.24
+            },
+            {
+              "start": 43.24,
+              "end": 43.44
+            },
+            {
+              "start": 43.44,
+              "end": 44.04
+            }
+          ]
+        },
+        {
+          "id": "l17",
+          "text": "Wikilink paths start at the bundle root.",
+          "words": [
+            {
+              "start": 44.342,
+              "end": 44.88
+            },
+            {
+              "start": 44.88,
+              "end": 45.34
+            },
+            {
+              "start": 45.34,
+              "end": 45.62
+            },
+            {
+              "start": 45.62,
+              "end": 45.74
+            },
+            {
+              "start": 45.74,
+              "end": 45.86
+            },
+            {
+              "start": 45.86,
+              "end": 46.2
+            },
+            {
+              "start": 46.2,
+              "end": 46.64
+            }
+          ]
+        },
+        {
+          "id": "l18",
+          "text": "Headings and aliases are stripped, and the extension is optional.",
+          "words": [
+            {
+              "start": 46.96,
+              "end": 47.24
+            },
+            {
+              "start": 47.24,
+              "end": 47.54
+            },
+            {
+              "start": 47.54,
+              "end": 47.86
+            },
+            {
+              "start": 47.86,
+              "end": 48.14
+            },
+            {
+              "start": 48.14,
+              "end": 48.56
+            },
+            {
+              "start": 48.56,
+              "end": 48.66
+            },
+            {
+              "start": 48.66,
+              "end": 49.02
+            },
+            {
+              "start": 49.02,
+              "end": 49.5
+            },
+            {
+              "start": 49.5,
+              "end": 49.6
+            },
+            {
+              "start": 50.02,
+              "end": 50.8
+            }
+          ]
+        },
+        {
+          "id": "l19",
+          "text": "An exact concept ID wins over a matching path ending.",
+          "words": [
+            {
+              "start": 50.92,
+              "end": 51.2
+            },
+            {
+              "start": 51.2,
+              "end": 51.54
+            },
+            {
+              "start": 51.54,
+              "end": 51.82
+            },
+            {
+              "start": 51.82,
+              "end": 52.18
+            },
+            {
+              "start": 52.18,
+              "end": 52.6
+            },
+            {
+              "start": 52.6,
+              "end": 52.7
+            },
+            {
+              "start": 52.7,
+              "end": 53
+            },
+            {
+              "start": 53,
+              "end": 53.4
+            },
+            {
+              "start": 53.4,
+              "end": 53.68
+            },
+            {
+              "start": 53.68,
+              "end": 54.46
+            }
+          ]
+        },
+        {
+          "id": "l21",
+          "text": "Otherwise a unique ending works: ana resolves to people slash ana.",
+          "words": [
+            {
+              "start": 54.82,
+              "end": 55.14
+            },
+            {
+              "start": 55.24,
+              "end": 55.44
+            },
+            {
+              "start": 55.44,
+              "end": 55.66
+            },
+            {
+              "start": 55.66,
+              "end": 55.96
+            },
+            {
+              "start": 55.96,
+              "end": 56.56
+            },
+            {
+              "start": 57.02,
+              "end": 57.3
+            },
+            {
+              "start": 57.3,
+              "end": 57.68
+            },
+            {
+              "start": 57.68,
+              "end": 57.96
+            },
+            {
+              "start": 57.96,
+              "end": 58.28
+            },
+            {
+              "start": 58.28,
+              "end": 58.46
+            },
+            {
+              "start": 58.46,
+              "end": 58.86
+            }
+          ]
+        },
+        {
+          "id": "l22",
+          "text": "But notes matches both work slash notes and home slash notes.",
+          "words": [
+            {
+              "start": 59.64,
+              "end": 60.04
+            },
+            {
+              "start": 60.04,
+              "end": 60.62
+            },
+            {
+              "start": 60.62,
+              "end": 61
+            },
+            {
+              "start": 61,
+              "end": 61.46
+            },
+            {
+              "start": 61.46,
+              "end": 62
+            },
+            {
+              "start": 62,
+              "end": 62.38
+            },
+            {
+              "start": 62.38,
+              "end": 62.72
+            },
+            {
+              "start": 62.72,
+              "end": 62.88
+            },
+            {
+              "start": 62.88,
+              "end": 63.16
+            },
+            {
+              "start": 63.16,
+              "end": 63.28
+            },
+            {
+              "start": 63.54,
+              "end": 64.38
+            }
+          ]
+        },
+        {
+          "id": "l23",
+          "text": "So it stays notes, which is dangling in this case.",
+          "words": [
+            {
+              "start": 64.88,
+              "end": 65.1
+            },
+            {
+              "start": 65.1,
+              "end": 65.3
+            },
+            {
+              "start": 65.3,
+              "end": 65.7
+            },
+            {
+              "start": 65.7,
+              "end": 66.04
+            },
+            {
+              "start": 66.42,
+              "end": 66.58
+            },
+            {
+              "start": 66.58,
+              "end": 66.86
+            },
+            {
+              "start": 66.86,
+              "end": 67.22
+            },
+            {
+              "start": 67.22,
+              "end": 67.34
+            },
+            {
+              "start": 67.34,
+              "end": 67.56
+            },
+            {
+              "start": 67.56,
+              "end": 68.28
+            }
+          ]
+        },
+        {
+          "id": "l24",
+          "text": "After the walk, the graph builder indexes concept IDs",
+          "words": [
+            {
+              "start": 68.66,
+              "end": 68.78
+            },
+            {
+              "start": 68.78,
+              "end": 68.98
+            },
+            {
+              "start": 68.98,
+              "end": 69.38
+            },
+            {
+              "start": 69.54,
+              "end": 69.76
+            },
+            {
+              "start": 69.76,
+              "end": 70.1
+            },
+            {
+              "start": 70.1,
+              "end": 70.78
+            },
+            {
+              "start": 70.78,
+              "end": 71.06
+            },
+            {
+              "start": 71.38,
+              "end": 71.86
+            },
+            {
+              "start": 71.86,
+              "end": 72.92
+            }
+          ]
+        },
+        {
+          "id": "l26",
+          "text": "by path ending, once for the whole graph.",
+          "words": [
+            {
+              "start": 73,
+              "end": 73.28
+            },
+            {
+              "start": 73.28,
+              "end": 73.82
+            },
+            {
+              "start": 73.82,
+              "end": 74.46
+            },
+            {
+              "start": 74.46,
+              "end": 74.7
+            },
+            {
+              "start": 74.7,
+              "end": 74.82
+            },
+            {
+              "start": 74.82,
+              "end": 74.9
+            },
+            {
+              "start": 74.9,
+              "end": 75.16
+            },
+            {
+              "start": 75.16,
+              "end": 75.8
+            }
+          ]
+        },
+        {
+          "id": "l27",
+          "text": "Then it resolves each body and creates OKF link records.",
+          "words": [
+            {
+              "start": 76.22,
+              "end": 76.34
+            },
+            {
+              "start": 76.34,
+              "end": 76.58
+            },
+            {
+              "start": 76.58,
+              "end": 76.92
+            },
+            {
+              "start": 76.92,
+              "end": 77.26
+            },
+            {
+              "start": 77.26,
+              "end": 77.66
+            },
+            {
+              "start": 77.66,
+              "end": 77.98
+            },
+            {
+              "start": 77.98,
+              "end": 78.36
+            },
+            {
+              "start": 78.36,
+              "end": 78.7
+            },
+            {
+              "start": 78.7,
+              "end": 79.06
+            },
+            {
+              "start": 79.06,
+              "end": 80.08
+            }
+          ]
+        },
+        {
+          "id": "l28",
+          "text": "Targets absent from the known set are marked dangling.",
+          "words": [
+            {
+              "start": 80.18,
+              "end": 80.58
+            },
+            {
+              "start": 80.58,
+              "end": 81.04
+            },
+            {
+              "start": 81.04,
+              "end": 81.22
+            },
+            {
+              "start": 81.22,
+              "end": 81.36
+            },
+            {
+              "start": 81.36,
+              "end": 81.72
+            },
+            {
+              "start": 81.72,
+              "end": 81.98
+            },
+            {
+              "start": 81.98,
+              "end": 82.3
+            },
+            {
+              "start": 82.3,
+              "end": 82.66
+            },
+            {
+              "start": 82.66,
+              "end": 83.48
+            }
+          ]
+        },
+        {
+          "id": "l29",
+          "text": "The TypeScript worker follows the same flow.",
+          "words": [
+            {
+              "start": 83.62,
+              "end": 83.78
+            },
+            {
+              "start": 83.78,
+              "end": 84.24
+            },
+            {
+              "start": 84.24,
+              "end": 84.82
+            },
+            {
+              "start": 84.82,
+              "end": 85.02
+            },
+            {
+              "start": 85.02,
+              "end": 85.18
+            },
+            {
+              "start": 85.18,
+              "end": 85.38
+            },
+            {
+              "start": 85.38,
+              "end": 86.06
+            }
+          ]
+        },
+        {
+          "id": "l30",
+          "text": "This read-side change is on without a new option.",
+          "words": [
+            {
+              "start": 86.56,
+              "end": 86.82
+            },
+            {
+              "start": 86.82,
+              "end": 87.1
+            },
+            {
+              "start": 87.36,
+              "end": 87.8
+            },
+            {
+              "start": 87.8,
+              "end": 88.06
+            },
+            {
+              "start": 88.06,
+              "end": 88.44
+            },
+            {
+              "start": 88.44,
+              "end": 88.72
+            },
+            {
+              "start": 88.72,
+              "end": 88.82
+            },
+            {
+              "start": 88.82,
+              "end": 89.16
+            },
+            {
+              "start": 89.16,
+              "end": 89.8
+            }
+          ]
+        },
+        {
+          "id": "l32",
+          "text": "Agents are still told to write Markdown links.",
+          "words": [
+            {
+              "start": 90.16,
+              "end": 90.42
+            },
+            {
+              "start": 90.42,
+              "end": 90.6
+            },
+            {
+              "start": 90.6,
+              "end": 90.86
+            },
+            {
+              "start": 90.86,
+              "end": 91.04
+            },
+            {
+              "start": 91.04,
+              "end": 91.18
+            },
+            {
+              "start": 91.18,
+              "end": 91.4
+            },
+            {
+              "start": 91.4,
+              "end": 91.8
+            },
+            {
+              "start": 91.8,
+              "end": 92.38
+            }
+          ]
+        },
+        {
+          "id": "l33",
+          "text": "Both implementations have tests, and a reviewer verified",
+          "words": [
+            {
+              "start": 92.74,
+              "end": 93.18
+            },
+            {
+              "start": 93.18,
+              "end": 93.74
+            },
+            {
+              "start": 93.74,
+              "end": 94
+            },
+            {
+              "start": 94,
+              "end": 94.36
+            },
+            {
+              "start": 94.36,
+              "end": 94.44
+            },
+            {
+              "start": 94.44,
+              "end": 94.7
+            },
+            {
+              "start": 94.7,
+              "end": 95.26
+            },
+            {
+              "start": 95.26,
+              "end": 95.64
+            }
+          ]
+        },
+        {
+          "id": "l34",
+          "text": "wikilinks in the bundle viewer in a live example.",
+          "words": [
+            {
+              "start": 95.831,
+              "end": 96.46
+            },
+            {
+              "start": 96.46,
+              "end": 96.56
+            },
+            {
+              "start": 96.56,
+              "end": 96.72
+            },
+            {
+              "start": 96.72,
+              "end": 97.12
+            },
+            {
+              "start": 97.12,
+              "end": 97.58
+            },
+            {
+              "start": 97.58,
+              "end": 97.68
+            },
+            {
+              "start": 97.68,
+              "end": 97.82
+            },
+            {
+              "start": 97.82,
+              "end": 98.26
+            },
+            {
+              "start": 98.26,
+              "end": 98.74
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

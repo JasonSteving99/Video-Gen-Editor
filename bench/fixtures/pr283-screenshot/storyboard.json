@@ -1,0 +1,56 @@
+{
+  "title": "Mid-turn steering: when the model actually sees it",
+  "logline": "A 90-second engineer-to-engineer walkthrough of PR #283: a live user correction joins the open turn, may be enriched by the handler, and rides the next eligible tool result rather than interrupting the model.",
+  "style": "1920x1080. Crisp technical motion design on ink navy #0B1020, raised cards #151E33, white #F3F6FF, muted slate #A9B6CE. Cyan #57D9F5 identifies original user input; violet #B69AFF identifies handler-produced steering; amber #FFC76A is queued; mint #78E3B1 is claimed; coral #FF8B91 is dropped. Inter/system-ui, large headings, generous negative space. Use a real GitHub PR screenshot for the opening in the video phase (the storyboard sketches its crop). One continuous travel correction, 'Only cities by the sea.', connects UI, handler, queue and model. Frame variety: screenshot-only opening, corner camera, two split-screen beats and full-frame model/tool animation. Keep lower-right clear in pip shots. Code sketches become real anchored CodePanel excerpts in video; never invent executable Haiku integration code.",
+  "panels": [
+    {
+      "id": "p1", "title": "Open on the actual pull request", "layout": "animation", "durationSec": 7,
+      "narration": "This PR lets you steer an agent mid-turn. But when does the model actually see your correction?",
+      "visual": "Full-frame real screenshot of github.com/temporal-community/temporal-agent-harness/pull/283, initially showing repository, PR title, number and merged status. Tight editorial crop of the title, then the description's next-tool-result promise. Storyboard SVG is a composition sketch, not a captured GitHub page. Speaker is voiceover, no face over the opening.",
+      "motion": "Begin immediately on the PR screenshot, not a title card. Slow push into the title; highlight 'the next tool result' as the explanatory hook.",
+      "transition": "cut", "image": "storyboard/p1.svg", "media": []
+    },
+    {
+      "id": "p2", "title": "The interface: send while it works", "layout": "pip", "durationSec": 12,
+      "narration": "Send a correction while a tool is running. The UI shows it waiting for the next tool result. Queued does not mean seen.",
+      "visual": "Simplified, faithful console chat: active travel search, composer sends 'Only cities by the sea.', then a queued steering status. Distinguish this steering queue from a message waiting to enter a future turn. Speaker lower-right; chat and status left/top. Ground UI in AgentChatPanel.svelte and session.steering.queued.",
+      "motion": "User bubble enters, composer clears, amber queued pill appears. The tool remains in flight. A model node stays dim: no instant delivery arrow.",
+      "transition": "slide", "image": "storyboard/p2.svg", "media": []
+    },
+    {
+      "id": "p3", "title": "The handler joins the open turn", "layout": "split", "durationSec": 15,
+      "narration": "Previously, Monty's ask handler queued behind the turn. Now ACCEPT joins it. When joined_turn is true, the handler calls runner.steer and returns immediately; idle, it starts normal chat.",
+      "visual": "Speaker right 42%; real code left in video. Before/after: Python Monty ask changes MidTurn.ENQUEUE to MidTurn.ACCEPT and branches on ctx.joined_turn. Show only the relevant short decorator/branch excerpts, using a saved base version for before and repo/python/examples/monty/conversational_workflow.py for after.",
+      "motion": "Brief before badge 'wait for next turn' becomes ACCEPT and 'join open turn'. Highlight ctx.joined_turn, then steer, then immediate handler return while the original tool lane continues running.",
+      "transition": "cut", "image": "storyboard/p3.svg", "media": []
+    },
+    {
+      "id": "p4", "title": "Original input is not necessarily steering text", "layout": "pip", "durationSec": 18,
+      "narration": "The handler controls what it passes to steer. It could call Haiku to enrich your message first. That's custom logic, not built in. The UI preserves original input separately from steeredText.",
+      "visual": "Two distinct payload cards: cyan original input.text, 'Only cities by the sea.'; violet steeredText, 'Only cities by the sea. Exclude inland destinations.' Between them is a dashed optional 'Haiku enrichment — custom handler logic' node, leading to runner.steer. This is a conceptual extension, not code shipped by the PR. Small real SteeringEntry excerpt from typescript/packages/client/src/views.ts can replace the diagram footer during video. Speaker lower-right.",
+      "motion": "Fork the original payload: one unchanged copy stays in the UI; another goes through the explicitly optional enrichment step and becomes violet before entering steer. Amber queued state appears only after steer is called, not when the handler first receives input.",
+      "transition": "morph", "image": "storyboard/p4.svg", "media": []
+    },
+    {
+      "id": "p5", "title": "The next eligible tool result carries it", "layout": "animation", "durationSec": 17,
+      "narration": "The next outermost tool result to resolve claims all queued steering in order—even a tool already running. The adapter appends an XML block. The model sees it on its next request, not mid-generation. Claimed means attached, not proof it was read.",
+      "visual": "Full-frame tool/adapter/model swimlane. Queue drains once into claim_steering(tool_id=...), then violet steering_messages block is appended after the original tool result. The combined packet travels into a new model request. Show actual _run_one_tool claim/append excerpt and ClaimedSteering.render via CodePanel during video, not hand-typed code. Tool's own output and tool_end.tool_output remain unmodified. Standard OpenAI Agents/Pydantic adapters attach automatically; this Monty loop does it explicitly.",
+      "motion": "A tool starts before steering arrives; two queued tokens batch into one claim in arrival order. A single packet carries original output plus XML tail. Only light the model as the new request arrives. Separate ticks for claimed and next model request; hold a compact caveat 'Claimed ≠ proof read' (SDK may stop before another model call).",
+      "transition": "zoom", "image": "storyboard/p5.svg", "media": []
+    },
+    {
+      "id": "p6", "title": "Code Mode: outer result only", "layout": "pip", "durationSec": 11,
+      "narration": "In Code Mode, nested host calls stay untouched: the script needs their typed values. Steering waits for the outer result that goes back to the model.",
+      "visual": "Nested diagram: model-facing run_travel_code contains host-call results. Shield the structured host values; route violet steering around that inner boundary to the outer result. Ground in AgentWorkflowRunner.claim_steering's _CURRENT_TOOL_ID guard. Speaker lower-right, main diagram upper-left.",
+      "motion": "Host result returns to the script without steering. A claim attempt inside the outer tool returns None and leaves queue unchanged; only outer completion opens the claim path to model input.",
+      "transition": "cut", "image": "storyboard/p6.svg", "media": []
+    },
+    {
+      "id": "p7", "title": "No carrying result? Dropped, not deferred", "layout": "split", "durationSec": 10,
+      "narration": "If the turn ends first, queued steering is dropped. It never reached the model and never leaks into the next turn. The UI offers Send again.",
+      "visual": "Speaker right. Left: queued token branches to a coral dropped state immediately before turn_end, then a faithful UI notice with Send again. Below, a clean next-turn lane with no carried steering. Original input stays associated with handler and message; session steering lists reset when the next turn opens.",
+      "motion": "End-of-turn boundary closes before any eligible result claims the waiting token. Emit steering_dropped before turn_end, reveal resend affordance; next-turn queue is empty. Close on compact state summary 'queued → claimed / dropped'.",
+      "transition": "slide", "image": "storyboard/p7.svg", "media": []
+    }
+  ]
+}

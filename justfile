@@ -140,3 +140,18 @@ _check-env:
         echo "Set $missing in .env.local" >&2
         exit 1
     fi
+
+# Benchmark the video phase (bench/README.md). A harness + worker on their own task queues:
+#   just bench-stack            current code, queues bench-*, harness on :8010
+#   just bench-stack base 8011 /path/to/old/checkout
+bench-stack prefix="bench" bench_port="8010" root=".":
+    bench/stack.sh {{prefix}} {{bench_port}} {{root}}
+
+# Replay the video phase for a fixture (pr283-steering, pr295-wikilinks) and record its metrics.
+bench fixture label="run" bench_port="8010":
+    {{uv}} python bench/run.py {{fixture}} --label {{label}} --harness http://localhost:{{bench_port}}
+    {{uv}} python bench/defects.py bench/results/{{fixture}}-{{label}}.json
+
+# The before/after table from bench/results.
+bench-report:
+    python3 bench/report.py

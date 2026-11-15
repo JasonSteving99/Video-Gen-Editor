@@ -1,0 +1,43 @@
+{
+  "title": "PR #295: Wikilinks in the OKF graph",
+  "logline": "A technical walkthrough of how the OKF graph reads wikilinks, resolves shorthand against discovered concepts, and preserves dangling edges.",
+  "style": "Editorial developer-tool aesthetic: deep navy #0B1220 and slate #18263A, warm off-white #F4F2EA, cyan #55D8D0, and amber #F7B955. Inter/system-ui for titles, monospace for exact source excerpts. Bold typography, generous negative space, rounded code windows and restrained graph-line animation. Camera uses clean, natural framing; simple silhouettes stand in for the speaker in storyboard frames.",
+  "panels": [
+    {
+      "id": "p1", "title": "The missing edges", "layout": "camera", "durationSec": 13.3,
+      "narration": "An OKF bundle can already list its concepts. But if its notes use wikilinks, the graph used to miss their relationships. PR two ninety-five makes those links visible.",
+      "visual": "Full-frame presenter. A small editorial title identifies PR #295 and its central problem: concepts without edges.",
+      "motion": "A pair of disconnected graph nodes briefly appears beside the presenter; their missing edge draws in at the end.", "transition": "cut", "image": "storyboard/p1.svg", "media": []
+    },
+    {
+      "id": "p2", "title": "Before and after", "layout": "split", "durationSec": 14.8,
+      "narration": "Previously, the reader found Markdown links, not wikilinks. In the test, coffee becomes an edge to prefs slash coffee. Tea is dangling: its concept is missing. Embeds, headings, and aliases are recognized too.",
+      "visual": "Presenter on the right. On the left, the real Python graph-test body 'Likes [[coffee]] and [[tea]].' sits above a before-and-after graph. The after graph shows coffee resolved to prefs/coffee and tea as dangling.",
+      "motion": "The source note appears first; the existing concepts hold in place while one solid and one dashed edge emerge.", "transition": "slide", "image": "storyboard/p2.svg", "media": []
+    },
+    {
+      "id": "p3", "title": "Scan the brackets", "layout": "pip", "durationSec": 14.8,
+      "narration": "In TypeScript core, a new scanner finds bracket pairs. It extracts the text inside those brackets. Link targets combines those with ordinary Markdown targets. Fenced code is skipped; duplicates and self links are removed.",
+      "visual": "Large, exact excerpts from typescript/packages/core/src/harness/code-mode/okf.ts: wikilinkTargetsIn and linkTargets; highlight the bracket search, extraction, combining, fence guard and filtering. Presenter in a bottom-right thumbnail.",
+      "motion": "Bracket pairs illuminate in sequence, then the relevant lines in the source excerpt settle into focus.", "transition": "cut", "image": "storyboard/p3.svg", "media": []
+    },
+    {
+      "id": "p4", "title": "Resolve against the bundle", "layout": "split", "durationSec": 28.8,
+      "narration": "Next, the reader resolves the target. Wikilink paths start at the bundle root. Headings and aliases are stripped, and the extension is optional. An exact concept ID wins over a matching path ending. Otherwise a unique ending works: ana resolves to people slash ana. But notes matches both work slash notes and home slash notes. So it stays notes, which is dangling in this case.",
+      "visual": "Presenter on the right. Left side uses actual cases from test_okf.py: ana resolves to people/ana; notes matches both work/notes and home/notes, so notes remains unresolved; todo wins as an exact ID over work/todo.",
+      "motion": "Reveal the exact-ID case first, then the unique ending, then the ambiguous branch.", "transition": "wipe", "image": "storyboard/p4.svg", "media": []
+    },
+    {
+      "id": "p5", "title": "Build the edges", "layout": "pip", "durationSec": 19,
+      "narration": "After the walk, the graph builder indexes concept IDs by path ending, once for the whole graph. Then it resolves each body and creates OKF link records. Targets absent from the known set are marked dangling. The TypeScript worker follows the same flow.",
+      "visual": "Exact Python excerpt from python/temporal_agent_harness/harness/code_mode/okf.py, build_okf_graph. Highlight the index, resolution, and dangling flag; presenter bottom right. Note the TypeScript worker equivalent buildOkfGraph.",
+      "motion": "The index line lights up before the loop; each resolved target becomes an edge record.", "transition": "morph", "image": "storyboard/p5.svg", "media": []
+    },
+    {
+      "id": "p6", "title": "Scope and verification", "layout": "camera", "durationSec": 15.3,
+      "narration": "This read-side change is on without a new option. Agents are still told to write Markdown links. Both implementations have tests, and a reviewer verified wikilinks in the bundle viewer in a live example.",
+      "visual": "Full-frame presenter closes with two concise callouts: read wikilinks; keep writing Markdown. A small footer names the Python and TypeScript tests.",
+      "motion": "Two callouts enter sequentially, then hold on the presenter.", "transition": "fade", "image": "storyboard/p6.svg", "media": []
+    }
+  ]
+}

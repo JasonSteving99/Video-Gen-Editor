@@ -17,6 +17,18 @@ export interface ModelChange {
     | "anthropic:claude-opus-5-5"
     | "anthropic:claude-sonnet-5-5"
     | "scripted";
+  /**
+   * Also switch the frame reviewers' model.
+   */
+  review_model?:
+    | (
+        | "openai:gpt-6.1-terra"
+        | "openai:gpt-6-luna"
+        | "openai:gpt-6.1-sol"
+        | "anthropic:claude-sonnet-5-5"
+        | "anthropic:claude-haiku-5-5"
+      )
+    | null;
 }
 /**
  * Move the project to a phase: "script" approves the storyboard, "video" approves the script.
@@ -57,6 +69,15 @@ export interface StudioStart {
     | "anthropic:claude-sonnet-5-5"
     | "scripted";
   /**
+   * The vision model review_frames' reviewer subagents run on (cheaper than the director's by default).
+   */
+  review_model?:
+    | "openai:gpt-6.1-terra"
+    | "openai:gpt-6-luna"
+    | "openai:gpt-6.1-sol"
+    | "anthropic:claude-sonnet-5-5"
+    | "anthropic:claude-haiku-5-5";
+  /**
    * A public repository or pull request to explain, e.g. https://github.com/owner/name/pull/123. Setup clones it into the session's repo/ folder. Public repositories only.
    */
   repo?: string | null;
@@ -74,6 +95,12 @@ export interface StudioState {
     | "anthropic:claude-opus-5-5"
     | "anthropic:claude-sonnet-5-5"
     | "scripted";
+  review_model:
+    | "openai:gpt-6.1-terra"
+    | "openai:gpt-6-luna"
+    | "openai:gpt-6.1-sol"
+    | "anthropic:claude-sonnet-5-5"
+    | "anthropic:claude-haiku-5-5";
   /**
    * Public URL serving the session's files.
    */

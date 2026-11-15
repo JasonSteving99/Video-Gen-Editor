@@ -92,13 +92,15 @@ async def _stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterato
     contents = _contents(turn)
     steering = [str(c) for c in contents if isinstance(c, str) and "<steering_messages>" in c]
     images = [c for c in contents if isinstance(c, BinaryContent) and c.is_image]
+    # history.py replaces an image with a stub once a newer one from its source arrives or its turn ends.
+    dropped = [c for c in contents if isinstance(c, str) and c.startswith("[image omitted:")]
     shown = [c for c in contents if re.search(r"shown\W+true", repr(c), re.IGNORECASE)]
     yield (
         "Scripted run finished.\n"
         f"- the studio UI answered show_user: {'yes' if shown else 'no'}\n"
         f"- steering reached the model: {'yes' if steering else 'no'}"
         + (f" ({steering[0][steering[0].index('<steering_messages>'):][:300]!r})" if steering else "")
-        + f"\n- frame came back as an image: {'yes, ' + images[0].media_type + f', {len(images[0].data)} bytes' if images else 'no'}\n"
+        + f"\n- frame came back as an image: {'yes, ' + images[0].media_type + f', {len(images[0].data)} bytes' if images else 'yes, then dropped from history after it was seen' if dropped else 'no'}\n"
     )
 
 

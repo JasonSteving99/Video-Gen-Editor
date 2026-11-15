@@ -81,7 +81,13 @@ const SceneSlot: React.FC<{
   const rect = sceneRect(segment.layout, timeline.width, timeline.height);
   return (
     <AbsoluteFill style={{...enterStyle(segment.transition?.type ?? 'cut', t, timeline.width)}}>
-      <div style={{position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, overflow: 'hidden'}}>
+      {/* data-* attributes let the layout check (scripts/layout.ts) attribute what it measures. */}
+      <div
+        data-segment={segment.id}
+        data-scene={segment.scene}
+        data-layout={segment.layout}
+        style={{position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, overflow: 'hidden'}}
+      >
         {screen &&
           (!screen.src ? (
             <Missing text={`Media "${segment.screen}" not found in media/takes.json`} />
@@ -161,6 +167,7 @@ const CameraLayer: React.FC<{
 
   return (
     <div
+      data-camera
       style={{
         position: 'absolute',
         left: rect.x,
@@ -201,7 +208,7 @@ class SceneBoundary extends React.Component<{name: string; children: React.React
 }
 
 const Missing: React.FC<{text: string}> = ({text}) => (
-  <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', background: '#2a0f14', color: '#ffb4b4', fontFamily: 'monospace', fontSize: 36, padding: 80, textAlign: 'center'}}>
+  <AbsoluteFill data-layout-issue={text} style={{alignItems: 'center', justifyContent: 'center', background: '#2a0f14', color: '#ffb4b4', fontFamily: 'monospace', fontSize: 36, padding: 80, textAlign: 'center'}}>
     {text}
   </AbsoluteFill>
 );
