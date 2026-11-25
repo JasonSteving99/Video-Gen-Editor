@@ -87,8 +87,7 @@
             "openai:gpt-6.1-sol",
             "openai:gpt-6-astra",
             "openai:gpt-6.1-terra",
-            "anthropic:claude-opus-5-5",
-            "anthropic:claude-sonnet-5-5",
+            "google:gemini-4-neon",
             "scripted"
           ],
           "title": "Model",
@@ -101,8 +100,7 @@
                 "openai:gpt-6.1-terra",
                 "openai:gpt-6-luna",
                 "openai:gpt-6.1-sol",
-                "anthropic:claude-sonnet-5-5",
-                "anthropic:claude-haiku-5-5"
+                "google:gemini-4-neon"
               ],
               "type": "string"
             },
@@ -142,7 +140,7 @@
     },
     "RepoInfo": {
       "additionalProperties": false,
-      "description": "What setup attached; kept in the session state (hence HarnessState) and passed to the director's instructions.",
+      "description": "What setup attached; kept in the session state (hence AgentState) and passed to the director's instructions.",
       "properties": {
         "label": {
           "title": "Label",
@@ -220,6 +218,23 @@
           ],
           "default": null,
           "title": "Pr Branch"
+        },
+        "merge_base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Merge Base"
+        },
+        "merged": {
+          "default": false,
+          "title": "Merged",
+          "type": "boolean"
         }
       },
       "required": [
@@ -231,7 +246,9 @@
         "pr",
         "pr_title",
         "base",
-        "pr_branch"
+        "pr_branch",
+        "merge_base",
+        "merged"
       ],
       "title": "RepoInfo",
       "type": "object"
@@ -252,8 +269,7 @@
             "openai:gpt-6.1-sol",
             "openai:gpt-6-astra",
             "openai:gpt-6.1-terra",
-            "anthropic:claude-opus-5-5",
-            "anthropic:claude-sonnet-5-5",
+            "google:gemini-4-neon",
             "scripted"
           ],
           "title": "Model",
@@ -266,8 +282,7 @@
             "openai:gpt-6.1-terra",
             "openai:gpt-6-luna",
             "openai:gpt-6.1-sol",
-            "anthropic:claude-sonnet-5-5",
-            "anthropic:claude-haiku-5-5"
+            "google:gemini-4-neon"
           ],
           "title": "Review Model",
           "type": "string"
@@ -314,8 +329,7 @@
             "openai:gpt-6.1-sol",
             "openai:gpt-6-astra",
             "openai:gpt-6.1-terra",
-            "anthropic:claude-opus-5-5",
-            "anthropic:claude-sonnet-5-5",
+            "google:gemini-4-neon",
             "scripted"
           ],
           "title": "Model",
@@ -327,8 +341,7 @@
             "openai:gpt-6.1-terra",
             "openai:gpt-6-luna",
             "openai:gpt-6.1-sol",
-            "anthropic:claude-sonnet-5-5",
-            "anthropic:claude-haiku-5-5"
+            "google:gemini-4-neon"
           ],
           "title": "Review Model",
           "type": "string"

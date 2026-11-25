@@ -2,7 +2,7 @@
 
     uv run python -m studio_agent.worker
 
-Needs MODAL_TOKEN_ID and MODAL_TOKEN_SECRET, plus OPENAI_API_KEY and/or ANTHROPIC_API_KEY for the
+Needs MODAL_TOKEN_ID and MODAL_TOKEN_SECRET, plus OPENAI_API_KEY and/or GOOGLE_API_KEY (or GEMINI_API_KEY) for the
 models sessions can pick (model calls run here, never in the sandbox), and a Temporal connection (TEMPORAL_CONFIG_FILE /
 TEMPORAL_PROFILE, or a local dev server on localhost:7233).
 """
@@ -18,7 +18,7 @@ from temporalio.client import Client
 from temporalio.envconfig import ClientConfig
 from temporalio.worker import Worker
 
-from temporal_agent_harness.plugin import AgentHarnessPlugin
+from temporal_agent_kit.plugin import AgentKitPlugin
 
 from .config import TASK_QUEUE
 from .models import DEFAULT_MODEL, available_models, check_model, missing_worker_env
@@ -33,7 +33,7 @@ async def main() -> None:
         sys.exit(f"error: set {', '.join(missing)} in .env.local")
 
     connect_config = ClientConfig.load_client_connect_config()
-    client = await Client.connect(**connect_config, plugins=[PydanticAIPlugin(), AgentHarnessPlugin()])
+    client = await Client.connect(**connect_config, plugins=[PydanticAIPlugin(), AgentKitPlugin()])
     worker = Worker(
         client,
         task_queue=TASK_QUEUE,

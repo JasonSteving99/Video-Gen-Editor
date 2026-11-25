@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from temporal_agent_harness.harness.state import HarnessState
+from temporal_agent_kit.state import AgentState
 
 REPO_DIR = "repo"
 REPO_NOTES = "repo.md"
@@ -50,8 +50,8 @@ class RepoSource(BaseModel):
         return f"{base}@{self.ref}" if self.ref else base
 
 
-class RepoInfo(HarnessState):
-    """What setup attached; kept in the session state (hence HarnessState) and passed to the director's instructions."""
+class RepoInfo(AgentState):
+    """What setup attached; kept in the session state (hence AgentState) and passed to the director's instructions."""
 
     label: str
     url: str

@@ -1,7 +1,7 @@
 """Bring tools that Pydantic AI capabilities contribute (Coder's file and shell tools) under the
 Temporal agent harness.
 
-Coder's tools already run durably: ``TemporalAgentHarnessDurability`` subclasses Pydantic AI's
+Coder's tools already run durably: ``TemporalAgentKitDurability`` subclasses Pydantic AI's
 ``TemporalDurability``, which turns them into activities. What they miss is everything the harness
 does in ``runner.run_tool``: the approval gate, ``tool_start`` / ``tool_end`` / ``tool_error``
 events, and, most importantly, delivering mid-turn steering, which the harness appends to tool
@@ -29,7 +29,7 @@ from pydantic_ai.tools import ToolDefinition
 from pydantic_core import to_jsonable_python
 from temporalio import workflow
 
-from temporal_agent_harness.harness import agent
+from temporal_agent_kit import agent
 
 SUMMARY_CHARS = 4000
 
@@ -39,7 +39,7 @@ class HarnessToolBridge(AbstractCapability[Any]):
     """Route every tool call not already owned by the harness through ``runner.run_tool``."""
 
     skip: frozenset[str] = field(default_factory=frozenset)
-    """Tools that are harness tools already (adapted with ``build_harness_toolset``)."""
+    """Tools that are harness tools already (adapted with ``build_kit_toolset``)."""
 
     async def wrap_tool_execute(
         self,

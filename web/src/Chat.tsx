@@ -1,14 +1,14 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowUp, Check, ChevronDown, MessageSquare, X} from 'lucide-react';
-import type {AgentSession} from '@temporalio/agent-harness-react';
-import type {HarnessMessage, MessagePart, ToolPart} from '@temporalio/agent-harness-client';
+import type {AgentSession} from '@temporalio/agent-kit-react';
+import type {KitMessage, MessagePart, ToolPart} from '@temporalio/agent-kit-client';
 import type {ProjectState} from '@studio/runtime/types';
 import {describeTarget} from './api';
 import {Markdown} from './Markdown';
 import {modelLabel, type Director} from './harness';
 import type {DirectorAt} from './director';
 
-type Message = HarnessMessage<Director>;
+type Message = KitMessage<Director>;
 type Steer = {key: string; text: string; status: 'enqueued' | 'claimed' | 'dropped'; toolId: string | null};
 
 /** Slash commands the command bar offers. Type `/` to see them. */

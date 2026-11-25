@@ -14,7 +14,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 trap 'kill 0' EXIT
 cd "$root"
 export TASK_QUEUE_PREFIX=$prefix STUDIO_TASK_QUEUE=$prefix-storyboard-director PYDANTIC_AI_NO_BANNER=1
-uv run --project "$root/agent" --env-file "$here/.env.local" temporal-agent-harness dev "$root/agent/agents.toml" --port "$port" &
+uv run --project "$root/agent" --env-file "$here/.env.local" temporal-agent-kit serve "$root/agent/agents.toml" --port "$port" &
 uv run --project "$root/agent" --env-file "$here/.env.local" python -m studio_agent.worker &
 wait -n
 echo "A bench process exited; stopping the rest."

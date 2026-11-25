@@ -10,16 +10,16 @@ just studio-local    # the same against a local Temporal dev server
 ```
 
 `.env.local` needs `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `OPENAI_API_KEY` and/or
-`ANTHROPIC_API_KEY`. Each video picks its model when it starts (default GPT-6.1 Sol) and can switch
+`GOOGLE_API_KEY` (`GEMINI_API_KEY` also works). Each video picks its model when it starts (default GPT-6.1 Sol) and can switch
 any time.
 
 ## How it fits together
 
-- **`web/`**: the app, a zoomable storyboard board built on `@temporalio/agent-harness-react`. The
+- **`web/`**: the app, a zoomable storyboard board built on `@temporalio/agent-kit-react`. The
   director lives in a command bar and conversation panel; it can steer mid-turn, and it drives the UI
   through the `show_user` callback tool.
 - **`agent/`**: the director, a Pydantic AI agent on the
-  [Temporal agent harness](https://github.com/temporal-community/temporal-agent-harness) (a uv
+  [Temporal Agent Kit](https://github.com/temporal-community/temporal-agent-kit) (a uv
   project). It uses Pydantic AI Harness's `Coder` tools in a Modal sandbox; `HarnessToolBridge` gives
   those tools harness events and mid-turn steering.
 - **`server/`**: the studio runtime that runs inside each video's Modal sandbox. It serves the project

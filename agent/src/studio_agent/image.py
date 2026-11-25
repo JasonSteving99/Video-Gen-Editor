@@ -10,7 +10,7 @@ import modal
 
 from .config import REPO_ROOT, STUDIO_ROOT
 
-PILLOW_VERSION = "12.0.0"
+PILLOW_VERSION = "12.3.0"
 """Must match agent/pyproject.toml's pin (test_image_for_model checks)."""
 
 # What Chrome Headless Shell (used by Remotion for stills and renders) needs on Debian.

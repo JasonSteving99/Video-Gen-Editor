@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {HarnessProvider} from '@temporalio/agent-harness-react';
+import {KitProvider} from '@temporalio/agent-kit-react';
 import {Home} from './Home';
 import {Project} from './Project';
 
@@ -12,5 +12,5 @@ export const App: React.FC = () => {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  return <HarnessProvider>{sessionId ? <Project key={sessionId} sessionId={sessionId} /> : <Home />}</HarnessProvider>;
+  return <KitProvider>{sessionId ? <Project key={sessionId} sessionId={sessionId} /> : <Home />}</KitProvider>;
 };

@@ -15,8 +15,7 @@ ModelChoice = Literal[
     "openai:gpt-6.1-sol",
     "openai:gpt-6-astra",
     "openai:gpt-6.1-terra",
-    "anthropic:claude-opus-5-5",
-    "anthropic:claude-sonnet-5-5",
+    "google:gemini-4-neon",
     "scripted",
 ]
 """The menu. `scripted` is an LLM-free stand-in for end-to-end tests (see scripted.py)."""
@@ -27,31 +26,33 @@ ReviewModelChoice = Literal[
     "openai:gpt-6.1-terra",
     "openai:gpt-6-luna",
     "openai:gpt-6.1-sol",
-    "anthropic:claude-sonnet-5-5",
-    "anthropic:claude-haiku-5-5",
+    "google:gemini-4-neon",
 ]
 """Vision models for review_frames' reviewer subagents. Per 1M tokens (genai-prices, Nov 2026): terra $2 in /
 $7.50 out, half of sol ($4 / $15); luna is $0.20 / $0.75 but weaker at visual judgment."""
 
 DEFAULT_REVIEW_MODEL: ReviewModelChoice = "openai:gpt-6.1-terra"
 
-# The API key each provider needs on the worker.
-PROVIDER_KEYS = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
+# The API key variables each provider accepts on the worker (any one of them will do).
+PROVIDER_KEYS = {
+    "openai": ("OPENAI_API_KEY",),
+    "google": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
+}
 MODAL_KEYS = ["MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET"]
 
 
-def key_for(model: str) -> str | None:
-    """The environment variable `model` needs, or None if it needs none."""
-    return None if model == "scripted" else PROVIDER_KEYS[model.split(":", 1)[0]]
+def keys_for(model: str) -> tuple[str, ...]:
+    """The environment variables `model` accepts a key from (any one), empty if it needs none."""
+    return () if model == "scripted" else PROVIDER_KEYS[model.split(":", 1)[0]]
 
 
 def unavailable_reason(model: str) -> str | None:
     """Why this worker can't run `model`, or None if it can."""
     if model not in get_args(ModelChoice) + get_args(ReviewModelChoice):
         return f"{model!r} isn't one of the studio's models: {', '.join(get_args(ModelChoice))}"
-    key = key_for(model)
-    if key and not os.environ.get(key):
-        return f"{model} needs {key}, which isn't set on the worker (add it to .env.local and restart)"
+    keys = keys_for(model)
+    if keys and not any(os.environ.get(key) for key in keys):
+        return f"{model} needs {' or '.join(keys)}, which isn't set on the worker (add it to .env.local and restart)"
     return None
 
 
@@ -64,8 +65,9 @@ async def check_model(model: str) -> str | None:
 def missing_worker_env() -> list[str]:
     """What the worker can't start without: Modal credentials and at least one provider key."""
     missing = [name for name in MODAL_KEYS if not os.environ.get(name)]
-    if not any(os.environ.get(key) for key in PROVIDER_KEYS.values()):
-        missing.append(" or ".join(PROVIDER_KEYS.values()))
+    keys = [key for group in PROVIDER_KEYS.values() for key in group]
+    if not any(os.environ.get(key) for key in keys):
+        missing.append(" or ".join(keys))
     return missing
 
 

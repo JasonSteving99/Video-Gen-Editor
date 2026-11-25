@@ -33,7 +33,7 @@ studio: _check-env _npm (_ports port web_port)
     #!/usr/bin/env bash
     set -uo pipefail
     trap 'kill 0' EXIT
-    {{uv}} temporal-agent-harness dev agent/agents.toml --port {{port}} &
+    {{uv}} temporal-agent-kit serve agent/agents.toml --port {{port}} &
     harness=$!
     {{uv}} python -m studio_agent.worker &
     worker=$!
@@ -60,7 +60,7 @@ agent: _check-env (_ports port)
     #!/usr/bin/env bash
     set -uo pipefail
     trap 'kill 0' EXIT
-    {{uv}} temporal-agent-harness dev agent/agents.toml --port {{port}} &
+    {{uv}} temporal-agent-kit serve agent/agents.toml --port {{port}} &
     console=$!
     {{uv}} python -m studio_agent.worker &
     worker=$!
@@ -94,8 +94,8 @@ agent-image:
 
 # Regenerate the agent's schema and the web app's typed bindings after changing handlers or state.
 agent-schema:
-    {{uv}} temporal-agent-harness schema studio_agent.workflow:StoryboardDirectorWorkflow -o agent/StoryboardDirector.schema.json
-    npx harness-codegen agent/StoryboardDirector.schema.json -o web/src/agent/StoryboardDirector.ts
+    {{uv}} temporal-agent-kit schema studio_agent.workflow:StoryboardDirectorWorkflow -o agent/StoryboardDirector.schema.json
+    npx agent-kit-codegen agent/StoryboardDirector.schema.json -o web/src/agent/StoryboardDirector.ts
 
 # Typecheck the web app, the studio runtime, and the agent.
 check:
@@ -104,7 +104,7 @@ check:
 
 # Read-only checks of the harness configuration and services.
 agent-doctor:
-    {{uv}} temporal-agent-harness doctor
+    {{uv}} temporal-agent-kit doctor
 
 # Starts a local Temporal dev server in the background unless one is on :7233; it stops with the caller.
 _temporal-local:

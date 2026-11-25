@@ -25,8 +25,8 @@
     "@remotion/player": "^4.0.543",
     "@remotion/renderer": "^4.0.543",
     "@remotion/shapes": "^4.0.543",
-    "@temporalio/agent-harness-client": "0.5.0",
-    "@temporalio/agent-harness-react": "0.5.0",
+    "@temporalio/agent-kit-client": "0.6.1",
+    "@temporalio/agent-kit-react": "0.6.1",
     "chokidar": "^6.0.0",
     "express": "^5.3.0",
     "lucide-react": "1.73.0",
@@ -37,7 +37,7 @@
     "remotion": "^4.0.543"
   },
   "devDependencies": {
-    "@temporalio/agent-harness-codegen": "0.5.0",
+    "@temporalio/agent-kit-codegen": "0.6.1",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.6",

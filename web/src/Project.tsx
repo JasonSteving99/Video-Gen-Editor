@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, Check, Film, GitBranch, GitPullRequest, Minus, Plus} from 'lucide-react';
-import {useAgentSession} from '@temporalio/agent-harness-react';
-import type {ToolCall} from '@temporalio/agent-harness-client';
+import {useAgentSession} from '@temporalio/agent-kit-react';
+import type {ToolCall} from '@temporalio/agent-kit-client';
 import type {Phase} from '@studio/runtime/types';
 import {setStudioBase, useProject} from './api';
 import {usePresence} from './presence';

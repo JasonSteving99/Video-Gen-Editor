@@ -1,4 +1,4 @@
-import type {HarnessMessage, ToolPart} from '@temporalio/agent-harness-client';
+import type {KitMessage, ToolPart} from '@temporalio/agent-kit-client';
 import type {ProjectState} from '@studio/runtime/types';
 import type {Director} from './harness';
 
@@ -12,7 +12,7 @@ export interface DirectorAt {
 
 const ACTIVE: ToolPart['state'][] = ['requested', 'running', 'awaiting_callback', 'approved'];
 
-export function directorAt(messages: readonly HarnessMessage<Director>[], project: ProjectState | null): DirectorAt | null {
+export function directorAt(messages: readonly KitMessage<Director>[], project: ProjectState | null): DirectorAt | null {
   const running = [...messages].reverse().find((m) => m.status === 'running');
   if (!running) return null;
   const tools = running.parts.filter((p): p is ToolPart => p.type === 'tool');

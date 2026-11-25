@@ -1,9 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {ArrowRight, GitPullRequest} from 'lucide-react';
-import {startSession} from '@temporalio/agent-harness-react';
-import type {SessionSummary} from '@temporalio/agent-harness-client';
+import {startSession} from '@temporalio/agent-kit-react';
+import type {SessionSummary} from '@temporalio/agent-kit-client';
 import {StoryboardDirector} from './agent/StoryboardDirector';
-import {MODELS, newSessionId, rememberTitle, titleFor, transport, type ModelId} from './harness';
+import {MODELS, listSessions, newSessionId, rememberTitle, titleFor, transport, type ModelId} from './harness';
 
 /** The brief typed on the home page, sent as the new session's first message. */
 export const BRIEF_KEY = 'storyboard-studio:brief:';
@@ -19,8 +19,7 @@ export const Home: React.FC = () => {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    transport
-      .listSessions()
+    listSessions()
       .then((all) => setSessions(all.filter((s) => s.agent_workflow_type === StoryboardDirector.workflowType).sort((a, b) => b.created_at - a.created_at)))
       .catch((e: Error) => setError(`Can't reach the agent harness (${e.message}). Start it with \`just studio\`.`));
   }, []);

@@ -28,8 +28,8 @@ with workflow.unsafe.imports_passed_through():
     # Imported up front, outside the workflow sandbox: resolving the model and the workspace in
     # workflow code would otherwise import these lazily, and a provider SDK alone can take long
     # enough to trip Temporal's deadlock detector on a cold worker.
-    import pydantic_ai.models.anthropic  # noqa: F401
-    import pydantic_ai.providers.anthropic  # noqa: F401
+    import pydantic_ai.models.google  # noqa: F401
+    import pydantic_ai.providers.google  # noqa: F401
     import pydantic_ai.models.openai  # noqa: F401
     import pydantic_ai.providers.openai  # noqa: F401
     import pydantic_ai_harness.modal_sandbox  # noqa: F401
@@ -40,14 +40,14 @@ with workflow.unsafe.imports_passed_through():
     from pydantic_ai.workspaces import WorkspaceRef
     from pydantic_ai_harness.coder import Coder
 
-    from temporal_agent_harness.ai_sdks.pydantic_ai_harness import (
-        HarnessDeps,
-        TemporalAgentHarnessDurability,
-        build_harness_toolset,
-        harness_model,
+    from temporal_agent_kit.ai_sdks.pydantic_ai import (
+        KitDeps,
+        TemporalAgentKitDurability,
+        build_kit_toolset,
+        kit_model,
     )
-    from temporal_agent_harness.harness import agent
-    from temporal_agent_harness.harness.agent_protocol import (
+    from temporal_agent_kit import agent
+    from temporal_agent_kit.agent_protocol import (
         AgentConfig,
         MessageContext,
         MidTurn,
@@ -55,8 +55,8 @@ with workflow.unsafe.imports_passed_through():
         TextReply,
         ToolApprovalPolicy,
     )
-    from temporal_agent_harness.harness.agent_workflow import AgentWorkflowRunner, Injected
-    from temporal_agent_harness.harness.state import HarnessState
+    from temporal_agent_kit.agent_workflow import AgentWorkflowRunner, Injected
+    from temporal_agent_kit.state import AgentState
 
     from .bridge import HarnessToolBridge
     from .btw import BTW_SETTINGS, LiveHistory, side_question_history
@@ -82,7 +82,7 @@ with workflow.unsafe.imports_passed_through():
     )
 
 
-class StudioDeps(HarnessDeps):
+class StudioDeps(KitDeps):
     """Per-turn deps. Serialized into every activity, so keep them small: ids, not clients."""
 
     sandbox_id: str
@@ -101,7 +101,7 @@ def _instructions(ctx: RunContext[StudioDeps]) -> str:
 
 
 # Tools the studio web app runs (callback tools); they go through the harness directly.
-_UI_TOOLS = build_harness_toolset(UI_TOOLS, id="studio-ui")
+_UI_TOOLS = build_kit_toolset(UI_TOOLS, id="studio-ui")
 
 
 # A session picks its model per run (see `set_model`); this is only the agent's fallback. Model-name
@@ -125,8 +125,8 @@ _AGENT = Agent(
         image_retention(),
         # Logs a warning when a request stops reading the cached prefix back.
         WarnOnCacheBusts(),
-        TemporalAgentHarnessDurability(
-            models={"scripted": harness_model(scripted_model())},
+        TemporalAgentKitDurability(
+            models={"scripted": kit_model(scripted_model())},
             # Long generations are normal (80 s, 6k tokens): give calls 5 minutes and rely on the model
             # activity's heartbeats to catch a stalled one. Retry transport errors, timeouts, 429s and 5xx
             # with backoff; requests the provider rejected (4xx: invalid request, context length, auth)
@@ -154,7 +154,7 @@ _AGENT = Agent(
 )
 
 
-class StudioState(HarnessState):
+class StudioState(AgentState):
     """Observable session state; the UI receives every change as a JSON Patch."""
 
     title: str = "Untitled video"
