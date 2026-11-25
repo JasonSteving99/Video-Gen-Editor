@@ -12,3 +12,7 @@ __pycache__/
 
 # Benchmark outputs (event streams, metrics): local only
 bench/results/
+
+# Secrets: API keys and Modal tokens
+.env
+.env*.local
