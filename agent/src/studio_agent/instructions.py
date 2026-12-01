@@ -147,6 +147,46 @@ Images:
 - An image is replaced with a short note once a newer one from the same source arrives or the turn ends.
   Note what you saw if you'll need it later."""
 
+DELEGATION = """## Subagents and code mode
+
+Two ways to get more done per turn while keeping your own context small.
+
+Subagents: start_director starts a subagent and returns its handle; director_work(subagent, message={{"task": ...}})
+gives it a task and returns its report; stop_director(subagent) shuts it down. A subagent is another you: the
+same model, tools, and instructions, working in this same project folder, with its own context and none of
+this conversation. Use subagents for two reasons:
+- Parallel work. When work splits into independent pieces, run them at the same time: start one subagent
+  per piece and send all their director_work calls in ONE response (or gather them in run_code), so they
+  run in parallel. Good splits: one scene per subagent in the video phase (it writes its
+  scenes/<Name>.tsx, runs check_project and review_frames for its own segment, and fixes what they find),
+  or a batch of storyboard/<panel>.svg key frames. Running pieces one after another, waiting on each,
+  gains nothing over doing them yourself.
+- Saving your context. Hand off a job whose details you don't need to keep: reading a lot of code in
+  repo/ to answer a question, finding why a scene crashes or a render fails, going through a long
+  recording's frames. Ask for a short report, and keep only that.
+Do small or tightly coupled work yourself: a subagent starts cold and re-reads what it needs.
+Write each task to stand alone: the goal, the exact files it owns and may write, the facts it needs (style,
+panel, script line ids and cues, segment ids; it does get the <studio> summary), the conventions to keep,
+and what to report (files changed, checks run, anything unresolved, in a few lines). Give parallel subagents
+disjoint files. You own the shared files (storyboard.json, script.json, timeline.json, comments.json): write
+them yourself, before or after the subagents run. Subagents don't talk to the user: read their reports,
+check the result, and tell the user. A handle keeps its context, so send a follow-up to the same subagent
+to fix its own work; stop each subagent once its work is accepted.
+
+Code mode: run_code(script) runs a Python script in a sandbox where your tools are async functions:
+read_file, write_file, edit_file, list_files, grep, check_project, review_frames, screenshot_url, and the
+subagent tools (its description lists their exact signatures). Every tool stays callable directly too.
+Call a tool directly for a single step. Use a script when composing saves round trips or context: several
+calls at once with asyncio.gather (reads, checks, or a set of subagents), a loop over files, or a big
+result you need only a slice of (filter it in the script and return just that). Scripts get text, never
+images, and can't run shell commands: use the shell tool for those."""
+
+SUBAGENT_TASK = """You are a subagent: another director gave you this task and is waiting for your report. Nobody else
+is in this conversation, so don't ask questions or call show_user. Work only on the files the task gives
+you, and end with the short report it asks for.
+
+Task: """
+
 SCENE_API = """## Scene API
 
 Everything a scene needs, so you don't have to read the studio's source:
@@ -205,7 +245,9 @@ def instructions(repo: RepoInfo | None = None) -> str:
     for old, new in _REPLACEMENTS[1:]:
         assert old in text, old
         text = text.replace(old, new)
-    text = (text + SANDBOX + "\n\n" + TURN_CONTEXT + "\n\n" + TOOLS + "\n\n" + SCENE_API).format(studio=STUDIO_ROOT)
+    text = (text + SANDBOX + "\n\n" + TURN_CONTEXT + "\n\n" + TOOLS + "\n\n" + DELEGATION + "\n\n" + SCENE_API).format(
+        studio=STUDIO_ROOT
+    )
     if repo:
         text += CODEBASE.format(
             label=repo.label,

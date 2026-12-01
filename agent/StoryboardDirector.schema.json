@@ -57,6 +57,16 @@
       "output": {
         "$ref": "#/$defs/Awake"
       }
+    },
+    "work": {
+      "description": "Do a self-contained piece of the project's work in this session's folder and report back.\n\nFor a director's subagents (start_director, then director_work): the director gives each one a task\nand its own files, and they run in parallel.",
+      "mid_turn": "enqueue",
+      "input": {
+        "$ref": "#/$defs/SubTask"
+      },
+      "output": {
+        "$ref": "#/$defs/SubReport"
+      }
     }
   },
   "states": {
@@ -119,6 +129,63 @@
       "title": "ModelChange",
       "type": "object"
     },
+    "ParentSession": {
+      "description": "Set when this session is another session's subagent: it works in the parent's sandbox and folder.",
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "sandbox_id": {
+          "title": "Sandbox Id",
+          "type": "string"
+        },
+        "session_dir": {
+          "title": "Session Dir",
+          "type": "string"
+        },
+        "preview_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preview Url"
+        },
+        "phase": {
+          "enum": [
+            "storyboard",
+            "script",
+            "video"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "repo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RepoInfo-Input"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "session_id",
+        "sandbox_id",
+        "session_dir",
+        "phase"
+      ],
+      "title": "ParentSession",
+      "type": "object"
+    },
     "PhaseChange": {
       "description": "Move the project to a phase: \"script\" approves the storyboard, \"video\" approves the script.",
       "properties": {
@@ -138,7 +205,114 @@
       "title": "PhaseChange",
       "type": "object"
     },
-    "RepoInfo": {
+    "RepoInfo-Input": {
+      "additionalProperties": false,
+      "description": "What setup attached; kept in the session state (hence AgentState) and passed to the director's instructions.",
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "path": {
+          "default": "repo",
+          "title": "Path",
+          "type": "string"
+        },
+        "head": {
+          "title": "Head",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "pr": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr"
+        },
+        "pr_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr Title"
+        },
+        "base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        },
+        "pr_branch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pr Branch"
+        },
+        "merge_base": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Merge Base"
+        },
+        "merged": {
+          "default": false,
+          "title": "Merged",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label",
+        "url",
+        "head"
+      ],
+      "title": "RepoInfo",
+      "type": "object"
+    },
+    "RepoInfo-Output": {
       "additionalProperties": false,
       "description": "What setup attached; kept in the session state (hence AgentState) and passed to the director's instructions.",
       "properties": {
@@ -299,6 +473,18 @@
           "default": null,
           "description": "A public repository or pull request to explain, e.g. https://github.com/owner/name/pull/123. Setup clones it into the session's repo/ folder. Public repositories only.",
           "title": "Repo"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParentSession"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set by a director starting this session as its subagent (start_director). Leave it unset."
         }
       },
       "title": "StudioStart",
@@ -386,7 +572,7 @@
         "repo": {
           "anyOf": [
             {
-              "$ref": "#/$defs/RepoInfo"
+              "$ref": "#/$defs/RepoInfo-Output"
             },
             {
               "type": "null"
@@ -407,6 +593,35 @@
         "repo"
       ],
       "title": "StudioState",
+      "type": "object"
+    },
+    "SubReport": {
+      "description": "The subagent's report on its task.",
+      "properties": {
+        "report": {
+          "title": "Report",
+          "type": "string"
+        }
+      },
+      "required": [
+        "report"
+      ],
+      "title": "SubReport",
+      "type": "object"
+    },
+    "SubTask": {
+      "description": "A self-contained piece of the project's work for a subagent.",
+      "properties": {
+        "task": {
+          "description": "Everything the subagent needs, since it hasn't seen your conversation: the goal, the files it owns (and may write), the facts it needs from the project, the conventions to follow, and what to report back.",
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task"
+      ],
+      "title": "SubTask",
       "type": "object"
     },
     "TextMessage": {

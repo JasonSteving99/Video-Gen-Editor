@@ -13,6 +13,13 @@ Messages:
   * ``wake``: make sure the session's sandbox is running (it idles out), without a model turn.
 
 The agent drives the UI through ``show_user``, a callback tool the studio web app answers.
+
+Subagents (Agent Kit): ``start_director`` / ``director_work`` / ``stop_director`` run another instance of
+this same workflow as a child agent: same model, instructions, and tools, working in this session's
+sandbox and folder. A subagent's turn is its own workflow, history, and event stream, so several run in
+parallel, and their work doesn't fill the director's context. Code Mode (Agent Kit): ``run_code`` runs a
+Python script that calls the director's tools and the subagent tools as async functions, with
+``asyncio.gather`` for parallel calls (kit_tools.py).
 """
 
 from __future__ import annotations
@@ -46,6 +53,7 @@ with workflow.unsafe.imports_passed_through():
         build_kit_toolset,
         kit_model,
     )
+    from temporal_agent_kit.subagent_toolset import SubagentToolPolicy
     from temporal_agent_kit import agent
     from temporal_agent_kit.agent_protocol import (
         AgentConfig,
@@ -60,12 +68,13 @@ with workflow.unsafe.imports_passed_through():
 
     from .bridge import HarnessToolBridge
     from .btw import BTW_SETTINGS, LiveHistory, side_question_history
-    from .config import AGENT_NAME, WORKFLOW_TYPE
+    from .config import AGENT_NAME, TASK_QUEUE, WORKFLOW_TYPE
     from pydantic_ai_harness.warn_on_cache_busts import WarnOnCacheBusts
 
     from .history import image_retention
     from .model_images import ImageReads
-    from .instructions import Phase, instructions, turn_context
+    from .instructions import SUBAGENT_TASK, Phase, instructions, turn_context
+    from .kit_tools import HOST_TOOLS, RUN_CODE, RunCodeContext
     from .studio_tools import studio_tools
     from .models import DEFAULT_MODEL, DEFAULT_REVIEW_MODEL, ModelChoice, ReviewModelChoice, check_model
     from .repo import AttachRepoRequest, RepoInfo, RepoSource, attach_repo, parse_repo_url
@@ -100,60 +109,6 @@ def _instructions(ctx: RunContext[StudioDeps]) -> str:
     return instructions(ctx.deps.repo)
 
 
-# Tools the studio web app runs (callback tools); they go through the harness directly.
-_UI_TOOLS = build_kit_toolset(UI_TOOLS, id="studio-ui")
-
-
-# A session picks its model per run (see `set_model`); this is only the agent's fallback. Model-name
-# strings switch freely under Temporal; the scripted stand-in is an instance, so it is registered by key.
-_AGENT = Agent(
-    DEFAULT_MODEL,
-    name=AGENT_NAME,
-    deps_type=StudioDeps,
-    instructions=_instructions,
-    toolsets=[_UI_TOOLS, studio_tools],
-    capabilities=[
-        StudioWorkspace(),
-        # Delegation and repo instruction files aren't useful here; the file and shell tools are.
-        Coder(repo_context=False, sub_agents=False),
-        HarnessToolBridge(skip=frozenset(tool.__name__ for tool in UI_TOOLS)),
-        # read_file on an image: downscaled through image_for_model, with max_edge and region (inside the
-        # bridge, so the harness still sees the call).
-        ImageReads(),
-        LiveHistory(),
-        # Images are replaced with a stub once superseded or when their turn ends (see history.py).
-        image_retention(),
-        # Logs a warning when a request stops reading the cached prefix back.
-        WarnOnCacheBusts(),
-        TemporalAgentKitDurability(
-            models={"scripted": kit_model(scripted_model())},
-            # Long generations are normal (80 s, 6k tokens): give calls 5 minutes and rely on the model
-            # activity's heartbeats to catch a stalled one. Retry transport errors, timeouts, 429s and 5xx
-            # with backoff; requests the provider rejected (4xx: invalid request, context length, auth)
-            # and exhausted quotas can't succeed on another attempt.
-            model_activity_config=workflow.ActivityConfig(
-                start_to_close_timeout=timedelta(minutes=5),
-                heartbeat_timeout=timedelta(seconds=30),
-                retry_policy=RetryPolicy(
-                    initial_interval=timedelta(seconds=2),
-                    backoff_coefficient=2.0,
-                    maximum_interval=timedelta(seconds=60),
-                    maximum_attempts=5,
-                ),
-            ),
-            non_retryable_model_errors=(ModelRequestRejectedError, ModelQuotaExceededError),
-            # Studio tools bundle and render in the sandbox (layout checks, reviews): minutes, not the
-            # default 60 seconds. Not retried: a failure comes back to the model as the tool's result.
-            toolset_activity_config={
-                "studio-tools": workflow.ActivityConfig(
-                    start_to_close_timeout=timedelta(minutes=12), retry_policy=RetryPolicy(maximum_attempts=1)
-                )
-            },
-        ),
-    ],
-)
-
-
 class StudioState(AgentState):
     """Observable session state; the UI receives every change as a JSON Patch."""
 
@@ -165,6 +120,17 @@ class StudioState(AgentState):
     sandbox_id: str | None = None
     session_dir: str | None = None
     repo: RepoInfo | None = Field(default=None, description="The public codebase attached at setup, if any.")
+
+
+class ParentSession(BaseModel):
+    """Set when this session is another session's subagent: it works in the parent's sandbox and folder."""
+
+    session_id: str
+    sandbox_id: str
+    session_dir: str
+    preview_url: str | None = None
+    phase: Phase
+    repo: RepoInfo | None = None
 
 
 class StudioStart(BaseModel):
@@ -183,6 +149,28 @@ class StudioStart(BaseModel):
             "Setup clones it into the session's repo/ folder. Public repositories only."
         ),
     )
+    parent: ParentSession | None = Field(
+        default=None,
+        description="Set by a director starting this session as its subagent (start_director). Leave it unset.",
+    )
+
+
+class SubTask(BaseModel):
+    """A self-contained piece of the project's work for a subagent."""
+
+    task: str = Field(
+        description=(
+            "Everything the subagent needs, since it hasn't seen your conversation: the goal, the files it "
+            "owns (and may write), the facts it needs from the project, the conventions to follow, and what "
+            "to report back."
+        )
+    )
+
+
+class SubReport(BaseModel):
+    """The subagent's report on its task."""
+
+    report: str
 
 
 class ModelChange(BaseModel):
@@ -242,6 +230,18 @@ class StoryboardDirectorWorkflow:
 
     @agent.setup
     async def setup(self) -> None:
+        if parent := self._start.parent:
+            # A subagent: the parent's sandbox, folder, phase, and codebase; nothing to start or clone.
+            with self.studio.mutate() as draft:
+                draft.model = self._start.model
+                draft.review_model = self._start.review_model
+                draft.title = self._start.title
+                draft.phase = parent.phase
+                draft.repo = parent.repo
+                draft.sandbox_id = parent.sandbox_id
+                draft.session_dir = parent.session_dir
+                draft.preview_url = parent.preview_url
+            return
         await self._require_model(self._start.model)
         await self._require_model(self._start.review_model)
         source = self._repo_source()  # before the sandbox starts, so a bad URL fails right away
@@ -282,6 +282,8 @@ class StoryboardDirectorWorkflow:
 
     @agent.teardown
     async def teardown(self) -> None:
+        if self._start.parent:  # the sandbox is the parent's, and it keeps working
+            return
         if sandbox_id := self.studio.current.sandbox_id:
             await workflow.execute_activity(
                 stop_session_sandbox, sandbox_id, start_to_close_timeout=timedelta(minutes=2)
@@ -316,6 +318,14 @@ class StoryboardDirectorWorkflow:
     def observe_messages(self, messages: list[ModelMessage]) -> None:
         """Called by LiveHistory, in workflow code, as the director's run progresses."""
         self._live = messages
+
+    @agent.accepts(mid_turn=MidTurn.ENQUEUE)
+    async def work(self, message: SubTask) -> SubReport:
+        """Do a self-contained piece of the project's work in this session's folder and report back.
+
+        For a director's subagents (start_director, then director_work): the director gives each one a task
+        and its own files, and they run in parallel."""
+        return SubReport(report=await self._turn(SUBAGENT_TASK + message.task))
 
     @agent.accepts(mid_turn=MidTurn.ENQUEUE)
     async def set_phase(self, message: PhaseChange) -> TextReply:
@@ -363,7 +373,7 @@ class StoryboardDirectorWorkflow:
     async def _ensure_sandbox_once(self) -> SandboxInfo:
         info = await workflow.execute_activity(
             ensure_session_sandbox,
-            SandboxRequest(session_id=workflow.info().workflow_id, sandbox_id=self.studio.current.sandbox_id),
+            SandboxRequest(session_id=self._session_id(), sandbox_id=self.studio.current.sandbox_id),
             # The first sandbox may wait for Modal to build the studio image.
             start_to_close_timeout=timedelta(minutes=30),
             retry_policy=RetryPolicy(maximum_attempts=3),
@@ -374,6 +384,31 @@ class StoryboardDirectorWorkflow:
                 draft.preview_url = info.preview_url
                 draft.session_dir = info.session_dir
         return info
+
+    def _session_id(self) -> str:
+        """The session whose folder this works in: the parent's, for a subagent."""
+        return self._start.parent.session_id if self._start.parent else workflow.info().workflow_id
+
+    def subagent_start(self) -> StudioStart:
+        """Start data for a subagent of this session (start_director calls it, in this workflow)."""
+        if self._start.parent:
+            raise ApplicationError("A subagent can't start subagents of its own; do the work yourself.", non_retryable=True)
+        current = self.studio.current
+        if not (current.sandbox_id and current.session_dir):
+            raise ApplicationError("The session's sandbox isn't running yet.", non_retryable=True)
+        return StudioStart(
+            title=f"{current.title} (subagent)",
+            model=current.model,
+            review_model=current.review_model,
+            parent=ParentSession(
+                session_id=self._session_id(),
+                sandbox_id=current.sandbox_id,
+                session_dir=current.session_dir,
+                preview_url=current.preview_url,
+                phase=current.phase,
+                repo=current.repo,
+            ),
+        )
 
     async def _turn(self, prompt: str) -> str:
         self._model_running = True
@@ -413,3 +448,76 @@ class StoryboardDirectorWorkflow:
         )
         self._history = result.all_messages()
         return str(result.output)
+
+
+# Subagents (Agent Kit): this same workflow as a child agent, sharing this session's sandbox and folder
+# (StudioStart.parent). Only `work` is exposed; chat, btw, set_phase, and the rest stay the user's.
+SUBAGENT_TOOLS = agent.subagent_toolset(
+    StoryboardDirectorWorkflow,
+    key="director",
+    task_queue=TASK_QUEUE,
+    workflow_type=WORKFLOW_TYPE,
+    tools=SubagentToolPolicy.allow_only("work"),
+    init_data=lambda: workflow.instance().subagent_start(),
+)
+
+# Code Mode (Agent Kit): one tool that runs a script calling the director's tools (kit_tools.py) and the
+# subagent tools, e.g. several subagents at once with asyncio.gather.
+RUN_CODE_TOOL = agent.code_mode_tool([*HOST_TOOLS, *SUBAGENT_TOOLS], name=RUN_CODE)
+
+# Agent Kit tools, which go through the harness directly: the callback tools the studio web app runs
+# (show_user), the subagent tools, and run_code.
+_KIT_TOOLS = [*UI_TOOLS, *SUBAGENT_TOOLS, RUN_CODE_TOOL]
+_UI_TOOLS = build_kit_toolset(_KIT_TOOLS, id="studio-ui")
+
+
+# A session picks its model per run (see `set_model`); this is only the agent's fallback. Model-name
+# strings switch freely under Temporal; the scripted stand-in is an instance, so it is registered by key.
+_AGENT = Agent(
+    DEFAULT_MODEL,
+    name=AGENT_NAME,
+    deps_type=StudioDeps,
+    instructions=_instructions,
+    toolsets=[_UI_TOOLS, studio_tools],
+    capabilities=[
+        StudioWorkspace(),
+        # Delegation and repo instruction files aren't useful here; the file and shell tools are.
+        Coder(repo_context=False, sub_agents=False),
+        HarnessToolBridge(skip=frozenset(tool.__name__ for tool in _KIT_TOOLS)),
+        # run_code's host functions reach the director's tools through this run's tool manager.
+        RunCodeContext(),
+        # read_file on an image: downscaled through image_for_model, with max_edge and region (inside the
+        # bridge, so the harness still sees the call).
+        ImageReads(),
+        LiveHistory(),
+        # Images are replaced with a stub once superseded or when their turn ends (see history.py).
+        image_retention(),
+        # Logs a warning when a request stops reading the cached prefix back.
+        WarnOnCacheBusts(),
+        TemporalAgentKitDurability(
+            models={"scripted": kit_model(scripted_model())},
+            # Long generations are normal (80 s, 6k tokens): give calls 5 minutes and rely on the model
+            # activity's heartbeats to catch a stalled one. Retry transport errors, timeouts, 429s and 5xx
+            # with backoff; requests the provider rejected (4xx: invalid request, context length, auth)
+            # and exhausted quotas can't succeed on another attempt.
+            model_activity_config=workflow.ActivityConfig(
+                start_to_close_timeout=timedelta(minutes=5),
+                heartbeat_timeout=timedelta(seconds=30),
+                retry_policy=RetryPolicy(
+                    initial_interval=timedelta(seconds=2),
+                    backoff_coefficient=2.0,
+                    maximum_interval=timedelta(seconds=60),
+                    maximum_attempts=5,
+                ),
+            ),
+            non_retryable_model_errors=(ModelRequestRejectedError, ModelQuotaExceededError),
+            # Studio tools bundle and render in the sandbox (layout checks, reviews): minutes, not the
+            # default 60 seconds. Not retried: a failure comes back to the model as the tool's result.
+            toolset_activity_config={
+                "studio-tools": workflow.ActivityConfig(
+                    start_to_close_timeout=timedelta(minutes=12), retry_policy=RetryPolicy(maximum_attempts=1)
+                )
+            },
+        ),
+    ],
+)

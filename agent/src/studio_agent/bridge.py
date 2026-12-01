@@ -8,6 +8,10 @@ events, and, most importantly, delivering mid-turn steering, which the harness a
 results. This capability wraps each call (in workflow code, around the activity) in a harness
 inline tool built on the fly and run through ``run_tool``, then appends any claimed steering.
 
+A call a ``run_code`` script makes (Agent Kit Code Mode, see kit_tools.py) already went through
+``run_tool`` as its host function, so it passes straight through here: no second set of events, and no
+steering claimed into a result only the script reads.
+
 The model still gets the tool's real result, images included. The ``tool_end`` event carries a
 compact JSON summary, so screenshots and whole files don't flood the event stream.
 """
@@ -31,6 +35,8 @@ from temporalio import workflow
 
 from temporal_agent_kit import agent
 
+from .kit_tools import in_host_call
+
 SUMMARY_CHARS = 4000
 
 
@@ -51,7 +57,7 @@ class HarnessToolBridge(AbstractCapability[Any]):
         handler: WrapToolExecuteHandler,
     ) -> Any:
         runner = getattr(ctx.deps, "runner", None)
-        if runner is None or tool_def.name in self.skip or not workflow.in_workflow():
+        if runner is None or tool_def.name in self.skip or in_host_call() or not workflow.in_workflow():
             return await handler(args)
 
         outcome: dict[str, Any] = {}

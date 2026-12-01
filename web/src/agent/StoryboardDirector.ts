@@ -17,6 +17,17 @@ export interface ModelChange {
   review_model?: ("openai:gpt-6.1-terra" | "openai:gpt-6-luna" | "openai:gpt-6.1-sol" | "google:gemini-4-neon") | null;
 }
 /**
+ * Set when this session is another session's subagent: it works in the parent's sandbox and folder.
+ */
+export interface ParentSession {
+  session_id: string;
+  sandbox_id: string;
+  session_dir: string;
+  preview_url?: string | null;
+  phase: "storyboard" | "script" | "video";
+  repo?: RepoInfoInput | null;
+}
+/**
  * Move the project to a phase: "script" approves the storyboard, "video" approves the script.
  */
 export interface PhaseChange {
@@ -25,7 +36,23 @@ export interface PhaseChange {
 /**
  * What setup attached; kept in the session state (hence AgentState) and passed to the director's instructions.
  */
-export interface RepoInfo {
+export interface RepoInfoInput {
+  label: string;
+  url: string;
+  path?: string;
+  head: string;
+  ref?: string | null;
+  pr?: number | null;
+  pr_title?: string | null;
+  base?: string | null;
+  pr_branch?: string | null;
+  merge_base?: string | null;
+  merged?: boolean;
+}
+/**
+ * What setup attached; kept in the session state (hence AgentState) and passed to the director's instructions.
+ */
+export interface RepoInfoOutput {
   label: string;
   url: string;
   path: string;
@@ -58,6 +85,10 @@ export interface StudioStart {
    * A public repository or pull request to explain, e.g. https://github.com/owner/name/pull/123. Setup clones it into the session's repo/ folder. Public repositories only.
    */
   repo?: string | null;
+  /**
+   * Set by a director starting this session as its subagent (start_director). Leave it unset.
+   */
+  parent?: ParentSession | null;
 }
 /**
  * Observable session state; the UI receives every change as a JSON Patch.
@@ -76,7 +107,22 @@ export interface StudioState {
   /**
    * The public codebase attached at setup, if any.
    */
-  repo: RepoInfo | null;
+  repo: RepoInfoOutput | null;
+}
+/**
+ * The subagent's report on its task.
+ */
+export interface SubReport {
+  report: string;
+}
+/**
+ * A self-contained piece of the project's work for a subagent.
+ */
+export interface SubTask {
+  /**
+   * Everything the subagent needs, since it hasn't seen your conversation: the goal, the files it owns (and may write), the facts it needs from the project, the conventions to follow, and what to report back.
+   */
+  task: string;
 }
 /**
  * Free-form natural-language text from the user (the input to a plain chat handler).
@@ -110,6 +156,13 @@ export interface StoryboardDirector {
     set_phase: { input: PhaseChange; output: TextReply };
     /** Make sure the sandbox is running, e.g. when the user opens a project that has idled out. */
     wake: { input: Wake; output: Awake };
+    /**
+     * Do a self-contained piece of the project's work in this session's folder and report back.
+     *
+     * For a director's subagents (start_director, then director_work): the director gives each one a task
+     * and its own files, and they run in parallel.
+     */
+    work: { input: SubTask; output: SubReport };
   };
   states: {
     studio: StudioState;

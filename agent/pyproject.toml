@@ -9,7 +9,7 @@ dependencies = [
     "pillow==12.3.0",
     "pydantic-ai-harness[coder,modal]==0.74.0",
     "pydantic-ai-slim[google,openai]==2.74.0",
-    "temporal-agent-kit[pydantic-ai,ui]==0.13.0",
+    "temporal-agent-kit[code-mode,pydantic-ai,ui]==0.13.0",
 ]
 
 [build-system]
